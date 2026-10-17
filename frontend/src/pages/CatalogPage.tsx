@@ -8,14 +8,10 @@ import { CatalogFilterParams, PlanetSummary } from "../types";
 
 interface CatalogPageProps {
   onSelectPlanet: (name: string) => void;
-  comparedPlanets: PlanetSummary[];
-  onToggleCompare: (planet: PlanetSummary) => void;
 }
 
 export const CatalogPage: React.FC<CatalogPageProps> = ({
   onSelectPlanet,
-  comparedPlanets,
-  onToggleCompare,
 }) => {
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
   const [loading, setLoading] = useState(true);
@@ -23,6 +19,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   const [planets, setPlanets] = useState<PlanetSummary[]>([]);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [rollingRandom, setRollingRandom] = useState(false);
 
   const [filters, setFilters] = useState<CatalogFilterParams>({
     page: 1,
@@ -78,35 +75,64 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     }
   };
 
-  const comparedNames = comparedPlanets.map((p) => p.name);
+  const handleRandomPlanet = async () => {
+    setRollingRandom(true);
+    try {
+      // Pick a random page from the estimated ~200 pages
+      const randomPage = Math.floor(Math.random() * Math.max(1, totalPages)) + 1;
+      const res = await api.getPlanets({ page: randomPage, page_size: 20 });
+      if (res.items.length > 0) {
+        const randomIndex = Math.floor(Math.random() * res.items.length);
+        onSelectPlanet(res.items[randomIndex].name);
+      }
+    } catch (err) {
+      console.error("Failed to select random planet", err);
+    } finally {
+      setRollingRandom(false);
+    }
+  };
 
   return (
     <div className="content-wrapper">
       {/* Page Header */}
       <div className="page-header">
         <div>
-          <h1 className="page-title">EXOPLANET CATALOG</h1>
+          <h1 className="page-title">PLANET ARCHIVE</h1>
           <p className="page-subtitle">
-            SEARCHABLE ARCHIVE OF CONFIRMED EXTRA-SOLAR PLANETS
+            CONFIRMED EXTRA-SOLAR PLANETARY CATALOG // {total.toLocaleString()} RECORDS
           </p>
         </div>
 
-        {/* View Toggle */}
-        <div style={{ display: "flex", gap: "0.25rem", fontFamily: "var(--font-mono)", fontSize: "0.75rem" }}>
+        {/* Header Actions: Random Planet & View Toggle */}
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontFamily: "var(--font-mono)", fontSize: "0.75rem" }}>
           <button
-            onClick={() => setViewMode("grid")}
-            className={`btn-icon ${viewMode === "grid" ? "active" : ""}`}
-            style={{ padding: "0.35rem 0.6rem" }}
+            onClick={handleRandomPlanet}
+            disabled={rollingRandom}
+            className="btn-primary"
+            style={{ padding: "0.35rem 0.8rem", fontSize: "0.75rem" }}
+            title="Jump to a serendipitous random exoplanet"
           >
-            <span>▦ GRID</span>
+            {rollingRandom ? "SELECTING..." : "⚄ RANDOM PLANET"}
           </button>
-          <button
-            onClick={() => setViewMode("table")}
-            className={`btn-icon ${viewMode === "table" ? "active" : ""}`}
-            style={{ padding: "0.35rem 0.6rem" }}
-          >
-            <span>▤ TABLE</span>
-          </button>
+
+          <div style={{ display: "flex", gap: "0.25rem" }}>
+            <button
+              onClick={() => setViewMode("grid")}
+              className={`btn-icon ${viewMode === "grid" ? "active" : ""}`}
+              style={{ padding: "0.35rem 0.6rem" }}
+              title="Grid View"
+            >
+              <span>▦ GRID</span>
+            </button>
+            <button
+              onClick={() => setViewMode("table")}
+              className={`btn-icon ${viewMode === "table" ? "active" : ""}`}
+              style={{ padding: "0.35rem 0.6rem" }}
+              title="Table View"
+            >
+              <span>▤ TABLE</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -176,8 +202,6 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
               key={planet.id}
               planet={planet}
               onSelect={onSelectPlanet}
-              onToggleCompare={onToggleCompare}
-              isCompared={comparedNames.includes(planet.name)}
             />
           ))}
         </div>
@@ -185,8 +209,6 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         <PlanetTable
           planets={planets}
           onSelect={onSelectPlanet}
-          onToggleCompare={onToggleCompare}
-          comparedPlanetNames={comparedNames}
           sortBy={filters.sort_by || "name"}
           onSortChange={handleSortChange}
         />

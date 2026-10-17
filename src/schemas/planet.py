@@ -1,6 +1,5 @@
-"""
-Pydantic schemas for Exoplanet entities.
-"""
+# Pydantic schemas for Exoplanet entities.
+
 from __future__ import annotations
 
 from datetime import datetime

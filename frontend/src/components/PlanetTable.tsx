@@ -4,8 +4,6 @@ import { PlanetSummary } from "../types";
 interface PlanetTableProps {
   planets: PlanetSummary[];
   onSelect: (name: string) => void;
-  onToggleCompare: (planet: PlanetSummary) => void;
-  comparedPlanetNames: string[];
   sortBy: string;
   onSortChange: (sortBy: string) => void;
 }
@@ -13,8 +11,6 @@ interface PlanetTableProps {
 export const PlanetTable: React.FC<PlanetTableProps> = ({
   planets,
   onSelect,
-  onToggleCompare,
-  comparedPlanetNames,
   sortBy,
   onSortChange,
 }) => {
@@ -32,7 +28,6 @@ export const PlanetTable: React.FC<PlanetTableProps> = ({
       <table className="data-table">
         <thead>
           <tr>
-            <th style={{ width: "40px", textAlign: "center" }}>CMP</th>
             {renderSortHeader("PLANET NAME", "name")}
             <th>CLASSIFICATION</th>
             {renderSortHeader("RADIUS (R_E)", "radius")}
@@ -45,25 +40,8 @@ export const PlanetTable: React.FC<PlanetTableProps> = ({
         </thead>
         <tbody>
           {planets.map((planet) => {
-            const isCompared = comparedPlanetNames.includes(planet.name);
             return (
               <tr key={planet.id} onClick={() => onSelect(planet.name)}>
-                {/* Compare Checkbox */}
-                <td
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleCompare(planet);
-                  }}
-                  style={{ textAlign: "center" }}
-                >
-                  <button
-                    className={`btn-icon ${isCompared ? "active" : ""}`}
-                    style={{ width: "20px", height: "20px", padding: 0, fontSize: "0.65rem" }}
-                  >
-                    {isCompared ? "✓" : "+"}
-                  </button>
-                </td>
-
                 {/* Planet Name */}
                 <td className="planet-name-cell font-mono" style={{ fontWeight: 600 }}>
                   {planet.name}

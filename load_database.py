@@ -49,7 +49,7 @@ def main() -> int:
     print("\n" + "=" * 65)
     print("EXOPLANET ATLAS: DATABASE SCHEMA SETUP & INGESTION")
     print("=" * 65)
-    print(f"Target Database URI : {settings.SQLALCHEMY_DATABASE_URI}")
+    print(f"Target Database URI : {settings.DATABASE_URL}")
     print(f"Source Dataset CSV  : {csv_file}")
     print("=" * 65 + "\n")
 

@@ -123,6 +123,7 @@ def run_pipeline(
 
     # processing.py called to refine data
     processed_df, metadata = clean_dataframe(raw_df, strict_filters=strict_filters)
+    processed_df, metadata = clean_dataframe(raw_df)
 
     # Step 3: Persistence
     logger.info("Step 3: Persisting cleaned dataset, metadata report, and data dictionary")

@@ -4,14 +4,12 @@ interface NavbarProps {
   currentTab: string;
   onNavigate: (tab: string, param?: string) => void;
   totalPlanets?: number;
-  compareCount?: number;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   currentTab,
   onNavigate,
   totalPlanets = 6354,
-  compareCount = 0,
 }) => {
   return (
     <header className="navbar">
@@ -39,7 +37,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             className={`nav-btn ${currentTab === "catalog" || currentTab === "planet" ? "active" : ""}`}
           >
             <span>▤</span>
-            <span>CATALOG</span>
+            <span>PLANET</span>
           </button>
 
           <button
@@ -48,23 +46,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           >
             <span>◎</span>
             <span>SYSTEMS</span>
-          </button>
-
-          <button
-            onClick={() => onNavigate("compare")}
-            className={`nav-btn ${currentTab === "compare" ? "active" : ""}`}
-          >
-            <span>⇄</span>
-            <span>COMPARE</span>
-            {compareCount > 0 && <span className="nav-badge">{compareCount}</span>}
-          </button>
-
-          <button
-            onClick={() => onNavigate("explore")}
-            className={`nav-btn ${currentTab === "explore" ? "active" : ""}`}
-          >
-            <span>◇</span>
-            <span>EXPLORE</span>
           </button>
         </nav>
       </div>

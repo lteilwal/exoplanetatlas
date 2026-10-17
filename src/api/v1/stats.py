@@ -1,12 +1,11 @@
-"""
-Exoplanet Atlas catalog statistics endpoint.
-"""
+# Exoplanet Atlas catalog statistics endpoint.
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from src.api.deps import get_db
+from src.db.session import get_db
 from src.schemas import StatsResponse
-from src.services.system_service import get_aggregate_stats
+from src.catalog import get_aggregate_stats
 
 router = APIRouter(prefix="/stats", tags=["Statistics"])
 

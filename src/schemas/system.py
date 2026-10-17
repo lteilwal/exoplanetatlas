@@ -1,6 +1,5 @@
-"""
-Pydantic schemas for Planetary System entities.
-"""
+# Pydantic schemas for Planetary System entities.
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -57,6 +56,5 @@ class SystemDetail(SystemBase):
     created_at: datetime
     updated_at: datetime
 
-    stars: List["StarSummary"] = []
-    planets: List["PlanetSummary"] = []
-
+    stars: List["StarSummary"] = Field(default_factory=list)
+    planets: List["PlanetSummary"] = Field(default_factory=list)

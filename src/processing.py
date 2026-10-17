@@ -1,12 +1,8 @@
 """
-Data processing, cleaning, and validation pipeline for the Exoplanet Atlas Stage 1.
-
-Performs:
-    1. Whitespace and null value sanitization
-    2. Physical validation and anomaly filtration
-    3. Derived astronomical parameter calculations (classification, habitability, density)
-    4. Explicit schema alignment and dtype enforcement
-    5. Comprehensive metadata & data hygiene reporting
+    1. Whitespace and null values
+    2. Physics validation,anomalies
+    3. Derived parameters (classification, habitability, density)
+    4. Schema, dtype enforcement
 """
 from __future__ import annotations
 
@@ -31,26 +27,11 @@ from .schema import (
 
 logger = logging.getLogger(__name__)
 
-# ---------------------------------------------------------------------------
-# Physical Validation Thresholds
-# ---------------------------------------------------------------------------
 MAX_REASONABLE_PLANET_RADIUS_RJ: float = 30.0  # Gas giants rarely exceed ~2.5-3 R_J; brown dwarfs up to ~30 R_E / 3 R_J
 MAX_REASONABLE_PLANET_MASS_MJ: float = 80.0    # Deuterium fusion boundary is ~13 M_J; hydrogen burning is ~80 M_J
 
 def sanitize_dataframe(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
-    """
-    Normalise column names, clean strings, and convert empty/sentinel values to NaN.
-
-    Parameters
-    ----------
-    df : pd.DataFrame
-        Input raw DataFrame.
-
-    Returns
-    -------
-    tuple[pd.DataFrame, list[str]]
-        Sanitized DataFrame and list of performed actions.
-    """
+    # Normalise column names, clean strings and convert empty values to NaN.
     actions: list[str] = []
     cleaned_df = df.copy()
 
@@ -73,25 +54,8 @@ def filter_and_validate(
     df: pd.DataFrame,
     strict_filters: bool = False,
 ) -> tuple[pd.DataFrame, list[str]]:
-    """
-    Validate physical boundaries and apply quality filters.
-
-    In standard mode (default), non-physical negative values (e.g. negative period or radius)
-    are replaced with NaN rather than dropping valid confirmed planets, preserving coverage.
-    In strict mode, rows lacking fundamental parameters are excluded.
-
-    Parameters
-    ----------
-    df : pd.DataFrame
-        Sanitized DataFrame.
-    strict_filters : bool, default False
-        If True, drops rows with missing orbital period or mass/radius.
-
-    Returns
-    -------
-    tuple[pd.DataFrame, list[str]]
-        Validated DataFrame and list of actions.
-    """
+    # Validate physical boundaries
+    
     actions: list[str] = []
     val_df = df.copy()
     initial_count = len(val_df)
@@ -175,6 +139,7 @@ def add_derived_astronomical_features(df: pd.DataFrame) -> tuple[pd.DataFrame, l
     Calculate derived astronomical properties and classifications.
 
     Adds:
+    Calculate derived astronomical properties and classes
         - planet_class: Planet physical size classification
           (Terrestrial, Super-Earth, Sub-Neptune, Neptune-like, Gas Giant)
         - habitability_zone_est: Stellar insolation regime
@@ -248,6 +213,7 @@ def add_derived_astronomical_features(df: pd.DataFrame) -> tuple[pd.DataFrame, l
     # Based on Kopparapu et al. insolation flux relative to Earth (S_eff):
     # Conservative HZ: 0.35 <= S_eff <= 1.11 (Runaway greenhouse to Maximum greenhouse)
     # Optimistic HZ: 0.32 <= S_eff < 0.35 (Early Mars) or 1.11 < S_eff <= 1.78 (Recent Venus)
+    # Habitability Zone Estimation
     def classify_habitability(row: pd.Series) -> str:
         insol = row.get("pl_insol")
         if pd.isna(insol):
@@ -304,6 +270,7 @@ def enforce_dtypes(df: pd.DataFrame) -> pd.DataFrame:
 def select_schema_columns(df: pd.DataFrame) -> pd.DataFrame:
     """
     Align the DataFrame columns strictly with the initial schema plus derived columns.
+    # Align columns with initial schema and derived columns.
 
     Ordering:
         1. All schema columns in canonical schema order
@@ -358,6 +325,7 @@ def clean_dataframe(
 
     # 2. Filter & validate
     validated_df, acts = filter_and_validate(sanitized_df, strict_filters=strict_filters)
+    validated_df, acts = filter_and_validate(sanitized_df)
     all_actions.extend(acts)
 
     # 3. Add derived astronomical parameters

@@ -1,14 +1,13 @@
-"""
-Host Stars REST API endpoints.
-"""
-from typing import Optional
+# Host Stars REST API endpoints.
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from src.api.deps import get_db
+from src.db.session import get_db
 from src.core.config import settings
 from src.schemas import PaginatedResponse, StarDetail, StarSummary
-from src.services.system_service import get_star_by_id_or_name, get_stars
+from src.catalog import get_star_by_id_or_name, get_stars
+from typing import Literal, Optional
 
 router = APIRouter(prefix="/stars", tags=["Stars"])
 
@@ -23,7 +22,7 @@ def list_stars(
     max_mass_solar: Optional[float] = Query(None, description="Maximum mass in Solar masses"),
     min_temp_k: Optional[float] = Query(None, description="Minimum effective temperature in Kelvin"),
     max_temp_k: Optional[float] = Query(None, description="Maximum effective temperature in Kelvin"),
-    sort_by: str = Query("name", description="Sort field: name, teff, mass, radius"),
+    sort_by: Literal["name", "teff", "mass", "radius"] = Query("name"),
     order: str = Query("asc", pattern="^(asc|desc)$", description="Sort direction: asc or desc"),
     db: Session = Depends(get_db),
 ):

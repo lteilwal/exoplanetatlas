@@ -1,14 +1,13 @@
-"""
-Planetary Systems REST API endpoints.
-"""
-from typing import Optional
+# Planetary Systems REST API endpoints.
+
+from typing import Optional, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from src.api.deps import get_db
+from src.db.session import get_db
 from src.core.config import settings
 from src.schemas import PaginatedResponse, SystemDetail, SystemSummary
-from src.services.system_service import get_system_by_id_or_name, get_systems
+from src.catalog import get_system_by_id_or_name, get_systems
 
 router = APIRouter(prefix="/systems", tags=["Systems"])
 
@@ -21,7 +20,7 @@ def list_systems(
     min_planets: Optional[int] = Query(None, description="Minimum number of confirmed planets"),
     max_distance_pc: Optional[float] = Query(None, description="Maximum distance from Earth in parsecs"),
     is_circumbinary: Optional[bool] = Query(None, description="Circumbinary filter"),
-    sort_by: str = Query("name", description="Sort field: name, distance, planets, stars"),
+    sort_by: Literal["name", "distance", "planets", "stars"] = Query("name"),
     order: str = Query("asc", pattern="^(asc|desc)$", description="Sort direction: asc or desc"),
     db: Session = Depends(get_db),
 ):

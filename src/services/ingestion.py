@@ -1,9 +1,7 @@
 """
-Database Ingestion Service.
-
+Database Ingestion
 Reads cleaned dataset from Stage 1 (`exoplanets_processed.csv`),
 normalizes into relational entities (System, Star, Planet, Discovery),
-and populates/updates PostgreSQL/SQLite with deduplication and upserts.
 """
 from __future__ import annotations
 
@@ -236,7 +234,7 @@ def ingest_from_csv(
         should_close_session = True
 
     # Initialize tables if necessary
-    init_db(target_engine=db.get_bind())
+    init_db()
 
     try:
         stats = _process_dataframe(df=df, db=db, batch_size=batch_size)

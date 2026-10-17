@@ -1,6 +1,5 @@
-"""
-Pydantic schemas for Discovery information.
-"""
+# Pydantic schemas for Discovery information.
+
 from __future__ import annotations
 
 from datetime import datetime

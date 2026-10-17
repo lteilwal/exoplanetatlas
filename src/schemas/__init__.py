@@ -1,4 +1,4 @@
-"""Pydantic schemas export for API serialization and documentation."""
+# Pydantic schemas export for API serialization and documentation
 from .common import PaginatedResponse, StatsResponse
 from .discovery import DiscoveryBase, DiscoveryRead
 from .planet import PlanetBase, PlanetDetail, PlanetSummary

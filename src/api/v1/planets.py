@@ -1,14 +1,12 @@
-"""
-Planets REST API endpoints.
-"""
-from typing import Optional
+# Planets REST API endpoints
+from typing import Optional, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from src.api.deps import get_db
+from src.db.session import get_db
 from src.core.config import settings
 from src.schemas import PaginatedResponse, PlanetDetail, PlanetSummary
-from src.services.planet_service import get_planet_by_id_or_name, get_planets
+from src.catalog import get_planet_by_id_or_name, get_planets
 
 router = APIRouter(prefix="/planets", tags=["Planets"])
 
@@ -35,7 +33,7 @@ def list_planets(
     max_distance_pc: Optional[float] = Query(None, description="Maximum distance from Earth in parsecs"),
     system_name: Optional[str] = Query(None, description="Host system name filter"),
     star_name: Optional[str] = Query(None, description="Host star name filter"),
-    sort_by: str = Query("name", description="Sort field: name, period, radius, mass, temp, distance, year"),
+    sort_by: Literal["name", "period", "radius", "mass", "temp", "distance", "year"] = Query("name"),
     order: str = Query("asc", pattern="^(asc|desc)$", description="Sort direction: asc or desc"),
     db: Session = Depends(get_db),
 ):

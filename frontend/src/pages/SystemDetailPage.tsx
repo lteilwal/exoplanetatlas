@@ -2,22 +2,18 @@ import React, { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { MetricCard } from "../components/MetricCard";
 import { SystemArchitectureDiagram } from "../components/SystemArchitectureDiagram";
-import { PlanetSummary, SystemDetail } from "../types";
+import { SystemDetail } from "../types";
 
 interface SystemDetailPageProps {
   systemName: string;
   onBack: () => void;
   onSelectPlanet: (planetName: string) => void;
-  onToggleCompare: (planet: PlanetSummary) => void;
-  comparedPlanets: PlanetSummary[];
 }
 
 export const SystemDetailPage: React.FC<SystemDetailPageProps> = ({
   systemName,
   onBack,
   onSelectPlanet,
-  onToggleCompare,
-  comparedPlanets,
 }) => {
   const [system, setSystem] = useState<SystemDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,8 +56,6 @@ export const SystemDetailPage: React.FC<SystemDetailPageProps> = ({
       </div>
     );
   }
-
-  const comparedNames = comparedPlanets.map((p) => p.name);
 
   return (
     <div className="content-wrapper font-mono">
@@ -139,10 +133,6 @@ export const SystemDetailPage: React.FC<SystemDetailPageProps> = ({
             <MetricCard label="Gaia G" value={system.gaia_mag ? system.gaia_mag.toFixed(2) : null} unit="mag" />
             <MetricCard label="TESS" value={system.tess_mag ? system.tess_mag.toFixed(2) : null} unit="mag" />
             <MetricCard label="Kepler" value={system.kepler_mag ? system.kepler_mag.toFixed(2) : null} unit="mag" />
-            <MetricCard label="2MASS J" value={system.j_mag ? system.j_mag.toFixed(2) : null} unit="mag" />
-            <MetricCard label="2MASS H" value={system.h_mag ? system.h_mag.toFixed(2) : null} unit="mag" />
-            <MetricCard label="2MASS Ks" value={system.k_mag ? system.k_mag.toFixed(2) : null} unit="mag" />
-            <MetricCard label="Johnson B" value={system.b_mag ? system.b_mag.toFixed(2) : null} unit="mag" />
           </div>
         </div>
       </div>
@@ -155,7 +145,6 @@ export const SystemDetailPage: React.FC<SystemDetailPageProps> = ({
 
         <div className="card-grid">
           {system.planets?.map((planet) => {
-            const isCompared = comparedNames.includes(planet.name);
             return (
               <div
                 key={planet.id}
@@ -164,17 +153,7 @@ export const SystemDetailPage: React.FC<SystemDetailPageProps> = ({
                 style={{ cursor: "pointer" }}
               >
                 <div className="card-header">
-                  <span className="card-title">{planet.name}</span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleCompare(planet);
-                    }}
-                    className={`btn-icon ${isCompared ? "active" : ""}`}
-                    style={{ fontSize: "0.65rem", padding: "0.2rem 0.4rem" }}
-                  >
-                    {isCompared ? "✓ COMPARING" : "+ COMPARE"}
-                  </button>
+                  <span className="card-title">{planet.name} ↗</span>
                 </div>
                 <div className="telemetry-grid-2x2">
                   <div>

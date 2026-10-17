@@ -1,38 +1,55 @@
-# Python virtual environments & build artifacts
+
+# Python virtual environments
 venv/
 .venv/
 env/
 ENV/
-*.egg-info/
-build/
-dist/
 
-# Python bytecode & cache
+# Python caches and build artifacts
 __pycache__/
 *.py[cod]
-*$py.class
+*.egg-info/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
 .coverage
 htmlcov/
 
-# Local databases & logs
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Generated data and local databases
+data/
 *.db
 *.sqlite
 *.sqlite3
-*.log
-logs/
 
-# Frontend / Node build artifacts
-frontend/dist/
-frontend/node_modules/
+# Logs
+logs/
+*.log
+
+# Frontend dependencies and build output
 node_modules/
+frontend/node_modules/
+frontend/dist/
 .npm/
 
-# IDE / Editor configuration
+# IDE and editor files
 .idea/
 .vscode/
 *.sublime-*
 .DS_Store
 
-# Environment configuration
-.env
+# Documentation: keep no Markdown files in Git
+*.md
+
+# Docker files
+Dockerfile
+.dockerignore
+docker-compose.yml
+backend.Dockerfile
+frontend/Dockerfile

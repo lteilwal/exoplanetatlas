@@ -3,76 +3,91 @@ import { api } from "../api/client";
 import { MetricCard } from "../components/MetricCard";
 import { OrbitDiagram } from "../components/OrbitDiagram";
 import { ScaleDiagram } from "../components/ScaleDiagram";
-import { PlanetAISummaryResponse, PlanetDetail, PlanetQAResponse, PlanetSummary } from "../types";
+import { PlanetDetail } from "../types";
 
 interface PlanetDetailPageProps {
   planetName: string;
   onBack: () => void;
   onNavigateSystem: (systemName: string) => void;
-  onToggleCompare: (planet: PlanetSummary) => void;
-  isCompared: boolean;
+  onSelectPlanet: (planetName: string) => void;
 }
 
 export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
   planetName,
   onBack,
   onNavigateSystem,
-  onToggleCompare,
-  isCompared,
+  onSelectPlanet,
 }) => {
   const [planet, setPlanet] = useState<PlanetDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [rollingRandom, setRollingRandom] = useState(false);
 
-  // AI Summary State
-  const [aiSummary, setAiSummary] = useState<PlanetAISummaryResponse | null>(null);
-  const [aiLoading, setAiLoading] = useState(false);
-
-  // AI Q&A State
+  // AI Q&A state: independent single query & answer
   const [qaInput, setQaInput] = useState("");
   const [qaLoading, setQaLoading] = useState(false);
-  const [qaHistory, setQaHistory] = useState<PlanetQAResponse[]>([]);
+  const [currentQA, setCurrentQA] = useState<{ question: string; answer: string } | null>(null);
+  const [qaError, setQaError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchDetail = async () => {
       setLoading(true);
       setError(null);
-      setAiSummary(null);
-      setQaHistory([]);
+      setCurrentQA(null);
+      setQaError(null);
+      setQaInput("");
+
       try {
         const data = await api.getPlanet(planetName);
         setPlanet(data);
-
-        // Fetch AI Summary asynchronously
-        setAiLoading(true);
-        api.getPlanetAiSummary(planetName)
-          .then((res) => setAiSummary(res))
-          .catch((err) => console.error("Failed to load AI summary", err))
-          .finally(() => setAiLoading(false));
-
       } catch (err: any) {
         setError(err.message || "Failed to load planet details");
       } finally {
         setLoading(false);
       }
     };
+
     fetchDetail();
   }, [planetName]);
 
-  const handleAskQuestion = async (e?: React.FormEvent, overrideQuestion?: string) => {
-    if (e) e.preventDefault();
-    const query = overrideQuestion || qaInput;
-    if (!query.trim()) return;
+  const handleAskQuestion = async (
+    e?: React.FormEvent,
+    overrideQuestion?: string
+  ) => {
+    e?.preventDefault();
+
+    const query = (overrideQuestion ?? qaInput).trim();
+    if (!query) return;
 
     setQaLoading(true);
+    setQaError(null);
+
     try {
-      const res = await api.askPlanetAiQuestion(planetName, query);
-      setQaHistory((prev) => [res, ...prev]);
-      if (!overrideQuestion) setQaInput("");
+      const res = await api.chatAi(query, planetName);
+      setCurrentQA({ question: query, answer: res.response });
+      if (!overrideQuestion) {
+        setQaInput("");
+      }
     } catch (err: any) {
-      console.error("QA error", err);
+      setQaError(err.message || "Failed to query exoplanet AI service");
     } finally {
       setQaLoading(false);
+    }
+  };
+
+  const handleRandomPlanet = async () => {
+    setRollingRandom(true);
+    try {
+      const randomPage = Math.floor(Math.random() * 150) + 1;
+      const res = await api.getPlanets({ page: randomPage, page_size: 20 });
+      if (res.items.length > 0) {
+        const randomIndex = Math.floor(Math.random() * res.items.length);
+        onSelectPlanet(res.items[randomIndex].name);
+      }
+    } catch (err) {
+      console.error("Failed to select random planet", err);
+    } finally {
+      setRollingRandom(false);
     }
   };
 
@@ -88,7 +103,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
     return (
       <div className="content-wrapper font-mono">
         <button onClick={onBack} className="btn-icon" style={{ marginBottom: "1.5rem" }}>
-          ← BACK TO CATALOG
+          ← ALL PLANETS
         </button>
         <div style={{ padding: "2rem", border: "1px solid var(--border)", backgroundColor: "var(--bg-card)", textAlign: "center" }}>
           <div style={{ color: "var(--text-main)", marginBottom: "0.5rem" }}>ERROR FETCHING PLANET DOSSIER</div>
@@ -104,18 +119,23 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
 
   return (
     <div className="content-wrapper font-mono">
-      {/* Top Header & Actions */}
+      {/* Top Header & Navigation Actions */}
       <div className="page-header">
         <div style={{ display: "flex", alignItems: "center", gap: "1rem" }}>
-          <button onClick={onBack} className="btn-icon" title="Back">
-            ← BACK
+          <button onClick={onBack} className="btn-icon" title="Return to catalog">
+            ← ALL PLANETS
           </button>
           <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
               <h1 className="page-title">{planet.name}</h1>
               {isHabitable && (
                 <span className="badge badge-highlight">
                   HABITABLE ZONE
+                </span>
+              )}
+              {planet.planet_class && (
+                <span className="badge">
+                  {planet.planet_class}
                 </span>
               )}
             </div>
@@ -131,14 +151,16 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
           </div>
         </div>
 
-        {/* Actions */}
+        {/* Actions: Random Planet & View System */}
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
           <button
-            onClick={() => onToggleCompare(planet)}
-            className={`btn-icon ${isCompared ? "active" : ""}`}
-            style={{ padding: "0.4rem 0.8rem", fontWeight: 600 }}
+            onClick={handleRandomPlanet}
+            disabled={rollingRandom}
+            className="btn-primary"
+            style={{ padding: "0.4rem 0.8rem", fontSize: "0.75rem" }}
+            title="Jump to another random planet"
           >
-            {isCompared ? "✓ IN COMPARISON" : "+ ADD TO COMPARE"}
+            {rollingRandom ? "SELECTING..." : "⚄ RANDOM PLANET"}
           </button>
 
           {planet.system?.name && (
@@ -153,42 +175,8 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
         </div>
       </div>
 
-      {/* AI Grounded Factual Summary Panel */}
-      <div className="panel" style={{ marginBottom: "1.5rem" }}>
-        <div className="panel-header">
-          <span>AI SCIENTIFIC DOSSIER (GEMINI + MCP DATABASE TOOLS)</span>
-          <span style={{ fontSize: "0.65rem", color: "var(--text-dim)" }}>
-            SOURCE: NASA EXOPLANET ARCHIVE VIA MCP
-          </span>
-        </div>
-        {aiLoading ? (
-          <div style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>
-            Synthesizing factual narrative from relational records...
-          </div>
-        ) : aiSummary ? (
-          <div>
-            <p style={{ color: "var(--text-main)", fontSize: "0.8rem", lineHeight: 1.6, marginBottom: "0.75rem" }}>
-              {aiSummary.summary}
-            </p>
-            {aiSummary.key_facts.length > 0 && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", paddingTop: "0.5rem", borderTop: "1px solid var(--border)" }}>
-                {aiSummary.key_facts.map((fact, idx) => (
-                  <span key={idx} className="badge" style={{ color: "var(--text-silver)" }}>
-                    • {fact}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>
-            Summary generated from direct parameter tables below.
-          </div>
-        )}
-      </div>
-
-      {/* Grid: Left Visuals, Right Telemetry */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "1.5rem", marginBottom: "2rem" }}>
+      {/* Grid: Visual Diagrams */}
+      <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: "1.5rem", marginBottom: "1.5rem" }}>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "1.5rem" }}>
           <OrbitDiagram
             semiMajorAxisAu={planet.semi_major_axis_au}
@@ -205,7 +193,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
         </div>
 
         {/* Telemetry Panels */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
           {/* 1. Physical Dimensions */}
           <div className="panel">
             <div className="panel-header">
@@ -256,7 +244,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
                 unit="AU"
               />
               <MetricCard
-                label="Eccentricity (e)"
+                label="Eccentricity"
                 value={planet.eccentricity !== null && planet.eccentricity !== undefined ? planet.eccentricity.toFixed(3) : null}
               />
               <MetricCard
@@ -299,7 +287,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
               <div className="panel-header">
                 <span>HOST STAR // {planet.star.name}</span>
                 <span style={{ color: "var(--text-muted)", fontSize: "0.65rem" }}>
-                  SPECTRAL: {planet.star.spectral_type || "N/A"}
+                  SPECTRAL TYPE: {planet.star.spectral_type || "N/A"}
                 </span>
               </div>
               <div className="grid-4col">
@@ -337,7 +325,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
           {planet.discovery && (
             <div className="panel">
               <div className="panel-header">
-                <span>DISCOVERY CIRCUMSTANCES & ARCHIVE BIBLIOGRAPHY</span>
+                <span>DISCOVERY CIRCUMSTANCES & BIBLIOGRAPHY</span>
               </div>
               <div className="grid-3col" style={{ marginBottom: "0.75rem" }}>
                 <div>
@@ -349,7 +337,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
                   <span className="telemetry-item-val">{planet.discovery.discovery_year || "—"}</span>
                 </div>
                 <div>
-                  <span className="telemetry-item-label">OBSERVATORY / FACILITY</span>
+                  <span className="telemetry-item-label">FACILITY / MISSION</span>
                   <span className="telemetry-item-val">{planet.discovery.discovery_facility || "—"}</span>
                 </div>
               </div>
@@ -380,12 +368,12 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
             </div>
           )}
 
-          {/* 6. Grounded AI Q&A Panel */}
+          {/* 6. Independent Grounded AI Q&A Panel */}
           <div className="panel">
             <div className="panel-header">
               <span>FACTUAL ARCHIVAL Q&A</span>
               <span style={{ fontSize: "0.65rem", color: "var(--text-dim)" }}>
-                STRICTLY DATA-GROUNDED
+                MCP → LOCAL QWEN (STATELESS)
               </span>
             </div>
 
@@ -395,8 +383,8 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
               {[
                 "What is the mass?",
                 "Is it in the habitable zone?",
-                "How was it discovered?",
                 "What star does it orbit?",
+                "How was it discovered?",
               ].map((q, idx) => (
                 <button
                   key={idx}
@@ -411,7 +399,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
             </div>
 
             {/* Question Input Form */}
-            <form onSubmit={handleAskQuestion} style={{ display: "flex", gap: "0.5rem", marginBottom: "1rem" }}>
+            <form onSubmit={handleAskQuestion} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
               <input
                 type="text"
                 value={qaInput}
@@ -425,29 +413,42 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
               </button>
             </form>
 
-            {/* Q&A History Stream */}
-            {qaHistory.length > 0 && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem", borderTop: "1px solid var(--border)", paddingTop: "0.75rem" }}>
-                {qaHistory.map((item, idx) => (
-                  <div key={idx} style={{ backgroundColor: "var(--bg-card)", border: "1px solid var(--border)", padding: "0.75rem" }}>
-                    <div style={{ color: "var(--text-main)", fontWeight: 600, fontSize: "0.75rem", marginBottom: "0.35rem" }}>
-                      Q: {item.question}
-                    </div>
-                    <div style={{ color: "var(--text-silver)", fontSize: "0.75rem", lineHeight: 1.5 }}>
-                      A: {item.answer}
-                    </div>
-                    {item.tools_used && item.tools_used.length > 0 && (
-                      <div style={{ marginTop: "0.4rem", display: "flex", gap: "0.4rem", alignItems: "center" }}>
-                        <span style={{ fontSize: "0.6rem", color: "var(--text-dim)" }}>MCP TOOLS:</span>
-                        {item.tools_used.map((t, tidx) => (
-                          <span key={tidx} className="badge" style={{ fontSize: "0.55rem", padding: "0.1rem 0.3rem" }}>
-                            {t}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
+            {/* Independent Q&A Result */}
+            {qaError && (
+              <div style={{ padding: "0.75rem", border: "1px solid var(--border)", backgroundColor: "var(--bg-card)", color: "#ff6b6b", fontSize: "0.75rem" }}>
+                {qaError}
+              </div>
+            )}
+
+            {currentQA && !qaError && (
+              <div
+                style={{
+                  backgroundColor: "var(--bg-card)",
+                  border: "1px solid var(--border)",
+                  padding: "0.85rem",
+                  marginTop: "0.5rem",
+                }}
+              >
+                <div
+                  style={{
+                    color: "var(--text-muted)",
+                    fontSize: "0.7rem",
+                    marginBottom: "0.35rem",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                  }}
+                >
+                  QUESTION: {currentQA.question}
+                </div>
+                <div
+                  style={{
+                    color: "var(--text-main)",
+                    fontSize: "0.8rem",
+                    lineHeight: 1.6,
+                  }}
+                >
+                  {currentQA.answer}
+                </div>
               </div>
             )}
           </div>

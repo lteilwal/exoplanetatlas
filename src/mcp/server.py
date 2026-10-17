@@ -1,26 +1,19 @@
-"""
-Model Context Protocol (MCP) Server for Exoplanet Atlas.
+# Model Context Protocol (MCP) Server
 
-Exposes thin, controlled, read-only scientific tools that query the PostgreSQL / SQLite
-database through existing SQLAlchemy service layers. Gemini calls these tools
-to retrieve verified astronomical data.
-"""
 from __future__ import annotations
 
 import json
 import logging
 import time
 from typing import Any, Dict, List, Optional
-
-from mcp.server.mcpserver import MCPServer
+from mcp.server import MCPServer
 from sqlalchemy.orm import Session
-
 import src.db.session as db_session
 from src.schemas.planet import PlanetDetail, PlanetSummary
 from src.schemas.star import StarDetail
 from src.schemas.system import SystemDetail
-from src.services.planet_service import get_planet_by_id_or_name, get_planets
-from src.services.system_service import (
+from src.catalog import get_planet_by_id_or_name, get_planets
+from src.catalog import (
     get_star_by_id_or_name,
     get_system_by_id_or_name,
 )
@@ -29,11 +22,6 @@ logger = logging.getLogger("exoplanet.mcp")
 
 # Initialize MCP Server instance
 mcp_server = MCPServer("exoplanet-atlas")
-
-
-# ============================================================================
-# Core Tool Implementations (Reusable in-process & via MCP Transport)
-# ============================================================================
 
 def tool_get_planet(name: str) -> Dict[str, Any]:
     """
@@ -336,11 +324,6 @@ def tool_compare_planets(planet_names: List[str]) -> Dict[str, Any]:
     finally:
         db.close()
 
-
-# ============================================================================
-# Register Tools with MCP Server
-# ============================================================================
-
 @mcp_server.tool()
 def get_planet(name: str) -> str:
     """Retrieve comprehensive scientific parameters for an exoplanet by name."""
@@ -383,17 +366,6 @@ def search_planets(
 def compare_planets(planet_names: List[str]) -> str:
     """Compare multiple exoplanets side-by-side by name (up to 6 planets)."""
     return json.dumps(tool_compare_planets(planet_names))
-
-
-# Map of available tool functions for in-process Gemini tool execution
-MCP_TOOL_HANDLERS = {
-    "get_planet": tool_get_planet,
-    "get_system": tool_get_system,
-    "get_star": tool_get_star,
-    "search_planets": tool_search_planets,
-    "compare_planets": tool_compare_planets,
-}
-
 
 def run_mcp_server() -> None:
     """Run the MCP server via standard stdio transport."""

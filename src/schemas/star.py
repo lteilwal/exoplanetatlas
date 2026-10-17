@@ -1,10 +1,9 @@
-"""
-Pydantic schemas for Host Star entities.
-"""
+# Pydantic schemas for Host Star entities.
+
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, List, Optional, TYPE_CHECKING
+from typing import List, Optional, TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict, Field
 
 if TYPE_CHECKING:
@@ -49,5 +48,4 @@ class StarDetail(StarBase):
     system_id: int
     created_at: datetime
     updated_at: datetime
-    planets: List["PlanetSummary"] = []
-
+    planets: List["PlanetSummary"] = Field(default_factory=list)

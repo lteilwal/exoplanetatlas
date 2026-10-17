@@ -1,6 +1,5 @@
-"""
-Common Pydantic models for API responses, pagination, and sorting.
-"""
+# Common Pydantic models for API responses, pagination, and sorting.
+
 from __future__ import annotations
 
 from typing import Generic, List, TypeVar

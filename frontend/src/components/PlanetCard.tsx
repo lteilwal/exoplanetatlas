@@ -4,45 +4,29 @@ import { PlanetSummary } from "../types";
 interface PlanetCardProps {
   planet: PlanetSummary;
   onSelect: (name: string) => void;
-  onToggleCompare: (planet: PlanetSummary) => void;
-  isCompared: boolean;
 }
 
 export const PlanetCard: React.FC<PlanetCardProps> = ({
   planet,
   onSelect,
-  onToggleCompare,
-  isCompared,
 }) => {
   const isHabitable =
     planet.habitability_zone_est === "Conservative Habitable Zone" ||
     planet.habitability_zone_est === "Optimistic Habitable Zone";
 
   return (
-    <div className="planet-card">
+    <div className="planet-card" onClick={() => onSelect(planet.name)} style={{ cursor: "pointer" }}>
       <div>
         {/* Header */}
         <div className="card-header">
           <div>
-            <h3 onClick={() => onSelect(planet.name)} className="card-title">
+            <h3 className="card-title">
               {planet.name} ↗
             </h3>
             <p className="card-subtitle">
               {planet.planet_class || "Unclassified Planet"}
             </p>
           </div>
-
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleCompare(planet);
-            }}
-            className={`btn-icon ${isCompared ? "active" : ""}`}
-            style={{ fontSize: "0.65rem", padding: "0.2rem 0.4rem" }}
-            title={isCompared ? "Remove from comparison" : "Add to comparison"}
-          >
-            {isCompared ? "✓ COMPARING" : "+ COMPARE"}
-          </button>
         </div>
 
         {/* Badges */}

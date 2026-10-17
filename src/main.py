@@ -1,6 +1,4 @@
-"""
-Exoplanet Atlas REST API application entrypoint.
-"""
+# Exoplanet Atlas REST API application entrypoint.
 from __future__ import annotations
 
 import logging
@@ -53,13 +51,6 @@ app.add_middleware(
 
 # Mount API v1 router
 app.include_router(api_v1_router, prefix=settings.API_V1_STR)
-
-
-@app.get("/health", tags=["Health"], summary="Health Check")
-def health_check():
-    """Service health check endpoint."""
-    return {"status": "HEALTHY"}
-
 
 @app.get("/", tags=["Root"], summary="Root Status")
 def root():
