@@ -9,9 +9,6 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-# ---------------------------------------------------------------------------
-# Project Paths
-# ---------------------------------------------------------------------------
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 
 DATA_DIR: Path = PROJECT_ROOT / "data"
@@ -24,7 +21,7 @@ DOCS_DIR: Path = PROJECT_ROOT / "docs"
 RAW_CSV_FILE: Path = RAW_DATA_DIR / "exoplanets_raw.csv"
 PROCESSED_PLANETS_FILE: Path = PROCESSED_DATA_DIR / "exoplanets_processed.csv"
 PROCESSED_METADATA_FILE: Path = PROCESSED_DATA_DIR / "exoplanets_metadata.json"
-DATA_DICTIONARY_FILE: Path = PROCESSED_DATA_DIR / "data_dictionary.json"
+DATA_DICTIONARY_FILE: Path = PROJECT_ROOT / "data_dictionary.json"
 LOG_FILE: Path = LOGS_DIR / "exoplanet_pipeline.log"
 
 # TAP Service Configuration
