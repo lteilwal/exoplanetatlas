@@ -16,8 +16,7 @@ from typing import Any, Dict
 from mcp import Client
 from mcp.client.stdio import StdioServerParameters
 from ollama import AsyncClient
-from src.services.field_dictionary import AI_SCIENCE_RULES
-
+from src.services.field_dictionary import AI_SCIENCE_RULES, format_field_definitions
 logger = logging.getLogger("exoplanet.ai")
 
 QWEN_MODEL = "qwen3:8b"
@@ -61,9 +60,14 @@ async def answer_planet_question(message: str, planet_name: str) -> str:
         logger.error("Error communicating with MCP server: %s", exc)
         return "Failed to query the database via MCP service."
 
+    field_definitions = format_field_definitions(
+        "planet", list(planet_data.keys())
+    )
+
     # 2. Build concise, grounded prompt with ONLY this planet's data
     system_prompt = (
         f"{AI_SCIENCE_RULES}\n\n"
+        f"Relevant field definitions:\n{field_definitions}\n\n"
         "You are an exoplanet science assistant.\n"
         "Answer the question about this exoplanet using ONLY the provided verified archive record.\n"
         "Strict rules:\n"
