@@ -44,9 +44,6 @@ frontend/dist/
 *.sublime-*
 .DS_Store
 
-# Documentation: keep no Markdown files in Git
-*.md
-
 # Docker files
 Dockerfile
 .dockerignore
