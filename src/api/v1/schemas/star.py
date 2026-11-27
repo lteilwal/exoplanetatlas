@@ -7,7 +7,7 @@ from typing import List, Optional, TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict, Field
 
 if TYPE_CHECKING:
-    from src.schemas.planet import PlanetSummary
+    from src.api.v1.schemas.planet import PlanetSummary
 
 
 class StarBase(BaseModel):

@@ -3,10 +3,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from src.db.session import get_db
-from src.core.config import settings
-from src.schemas import PaginatedResponse, StarDetail, StarSummary
-from src.catalog import get_star_by_id_or_name, get_stars
+from src.database.connection import get_db
+from src.config import settings
+from src.api.v1.schemas import PaginatedResponse, StarDetail, StarSummary
+from src.database.catalog import get_star_by_id_or_name, get_stars
 from typing import Literal, Optional
 
 router = APIRouter(prefix="/stars", tags=["Stars"])

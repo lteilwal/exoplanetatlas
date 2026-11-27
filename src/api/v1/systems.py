@@ -4,10 +4,10 @@ from typing import Optional, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from src.db.session import get_db
-from src.core.config import settings
-from src.schemas import PaginatedResponse, SystemDetail, SystemSummary
-from src.catalog import get_system_by_id_or_name, get_systems
+from src.database.connection import get_db
+from src.config import settings
+from src.api.v1.schemas import PaginatedResponse, SystemDetail, SystemSummary
+from src.database.catalog import get_system_by_id_or_name, get_systems
 
 router = APIRouter(prefix="/systems", tags=["Systems"])
 

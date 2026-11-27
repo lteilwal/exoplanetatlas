@@ -6,9 +6,9 @@ from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.schemas.discovery import DiscoveryRead
-from src.schemas.star import StarSummary
-from src.schemas.system import SystemSummary
+from src.api.v1.schemas.discovery import DiscoveryRead
+from src.api.v1.schemas.star import StarSummary
+from src.api.v1.schemas.system import SystemSummary
 
 
 class PlanetBase(BaseModel):

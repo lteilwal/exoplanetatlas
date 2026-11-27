@@ -6,7 +6,7 @@ from typing import List, Optional, Tuple
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
-from src.models import Discovery, Planet, Star, System
+from src.database.models import Discovery, Planet, Star, System
 
 # get_items functions => get items list from database and perform filter, search, count, sort, paginate
 # get_item_by_ functions => get single item from list

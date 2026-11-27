@@ -15,9 +15,9 @@ import pandas as pd
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from src.core.config import settings
-from src.db.session import SessionLocal, init_db
-from src.models import Discovery, Planet, Star, System
+from src.config import settings
+from src.database.connection import SessionLocal, init_db
+from src.database.models import Discovery, Planet, Star, System
 
 logger = logging.getLogger(__name__)
 

@@ -8,11 +8,11 @@ from typing import List, TYPE_CHECKING
 from sqlalchemy import Boolean, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from src.db.base import Base
+from src.database.base import Base
 
 if TYPE_CHECKING:
-    from src.models.star import Star
-    from src.models.planet import Planet
+    from src.database.models.star import Star
+    from src.database.models.planet import Planet
 
 
 class System(Base):

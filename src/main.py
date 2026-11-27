@@ -1,16 +1,14 @@
 # Exoplanet Atlas REST API application entrypoint.
 from __future__ import annotations
-
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
 
 from src.api.v1.router import api_v1_router
-from src.core.config import settings
-from src.db.session import init_db
+from src.config import settings
+from src.database.connection import init_db
 
 # Configure logging
 logging.basicConfig(

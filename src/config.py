@@ -4,13 +4,42 @@ Configuration constants for the Exoplanet Atlas data acquisition pipeline.
 Table: `pscomppars` (Planetary Systems Composite Parameters)
 Source: https://exoplanetarchive.ipac.caltech.edu/docs/API_PS_columns.html
 """
-from __future__ import annotations
-
-import os
 from pathlib import Path
 
-PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+class Settings(BaseSettings):
+    PROJECT_NAME: str = "Exoplanet Atlas"
+    DEFAULT_PAGE_SIZE: int = 20
+    MAX_PAGE_SIZE: int = 100
+    VERSION: str = "1.0.0"
+    API_V1_STR: str = "/api/v1"
+    DESCRIPTION: str = "Exoplanet Atlas API"
+
+    HOST: str = "127.0.0.1"
+    PORT: int = 8000
+    DEBUG: bool = False
+
+    CORS_ORIGINS: list[str] = []
+
+    DATABASE_URL: str
+
+    PROCESSED_CSV_PATH: str = str(
+        PROJECT_ROOT / "data" / "processed" / "exoplanets_processed.csv"
+    )
+    RAW_CSV_PATH: str = str(
+        PROJECT_ROOT / "data" / "raw" / "exoplanets_raw.csv"
+    )
+
+    model_config = SettingsConfigDict(
+        env_file=PROJECT_ROOT / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+settings = Settings()
 DATA_DIR: Path = PROJECT_ROOT / "data"
 RAW_DATA_DIR: Path = DATA_DIR / "raw"
 PROCESSED_DATA_DIR: Path = DATA_DIR / "processed"

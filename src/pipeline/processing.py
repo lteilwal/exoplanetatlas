@@ -16,7 +16,7 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 
-from . import config
+from src import config
 from .schema import (
     SCHEMA,
     Domain,

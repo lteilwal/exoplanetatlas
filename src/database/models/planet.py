@@ -8,12 +8,12 @@ from typing import TYPE_CHECKING
 from sqlalchemy import Boolean, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from src.db.base import Base
+from src.database.base import Base
 
 if TYPE_CHECKING:
-    from src.models.system import System
-    from src.models.star import Star
-    from src.models.discovery import Discovery
+    from src.database.models.system import System
+    from src.database.models.star import Star
+    from src.database.models.discovery import Discovery
 
 
 class Planet(Base):

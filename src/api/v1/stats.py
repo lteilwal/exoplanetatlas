@@ -3,9 +3,9 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from src.db.session import get_db
-from src.schemas import StatsResponse
-from src.catalog import get_aggregate_stats
+from src.database.connection import get_db
+from src.api.v1.schemas import StatsResponse
+from src.database.catalog import get_aggregate_stats
 
 router = APIRouter(prefix="/stats", tags=["Statistics"])
 

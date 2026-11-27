@@ -6,14 +6,14 @@ import json
 import logging
 import time
 from typing import Any, Dict, List, Optional
-from mcp.server import MCPServer
+from src.ai.mcp.server import MCPServer
 from sqlalchemy.orm import Session
-import src.db.session as db_session
-from src.schemas.planet import PlanetDetail, PlanetSummary
-from src.schemas.star import StarDetail
-from src.schemas.system import SystemDetail
-from src.catalog import get_planet_by_id_or_name, get_planets
-from src.catalog import (
+import database.connection as db_session
+from src.api.v1.schemas.planet import PlanetDetail, PlanetSummary
+from src.api.v1.schemas.star import StarDetail
+from src.api.v1.schemas.system import SystemDetail
+from src.database.catalog import get_planet_by_id_or_name, get_planets
+from src.database.catalog import (
     get_star_by_id_or_name,
     get_system_by_id_or_name,
 )

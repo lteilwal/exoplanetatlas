@@ -21,9 +21,9 @@ from typing import Any, Optional
 
 import pandas as pd
 
-from . import config
+from src import config
 from .processing import clean_dataframe, save_processed
-from .tap_client import fetch_raw_data
+from .client import fetch_raw_data
 
 logger = logging.getLogger("exoplanet_pipeline")
 
@@ -110,7 +110,7 @@ def run_pipeline(
         limit_str = f", limit={limit}" if limit else ""
         logger.info(f"Step 1: Fetching data from NASA TAP service ({mode_str}{limit_str})")
 
-        # tap_client.py called to get data from NASA's Exoplanet Archive
+        # client.py called to get data from NASA's Exoplanet Archive
         raw_df = fetch_raw_data(
             output_path=raw_path,
             curated_only=curated_only,

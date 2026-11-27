@@ -3,10 +3,10 @@ from typing import Optional, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from src.db.session import get_db
-from src.core.config import settings
-from src.schemas import PaginatedResponse, PlanetDetail, PlanetSummary
-from src.catalog import get_planet_by_id_or_name, get_planets
+from src.database.connection import get_db
+from src.config import settings
+from src.api.v1.schemas import PaginatedResponse, PlanetDetail, PlanetSummary
+from src.database.catalog import get_planet_by_id_or_name, get_planets
 
 router = APIRouter(prefix="/planets", tags=["Planets"])
 

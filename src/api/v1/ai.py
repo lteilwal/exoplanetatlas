@@ -1,8 +1,8 @@
 """API Endpoint for exoplanet scientific AI Q&A."""
 
 from fastapi import APIRouter
-from src.schemas.ai import AIChatRequest, AIChatResponse
-from src.services.ai_service import answer_planet_question
+from .schemas.ai import AIChatRequest, AIChatResponse
+from src.ai.service import answer_planet_question
 
 router = APIRouter(prefix="/ai", tags=["AI Service"])
 

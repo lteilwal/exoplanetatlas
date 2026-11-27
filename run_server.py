@@ -11,7 +11,7 @@ import argparse
 import sys
 import uvicorn
 
-from src.core.config import settings
+from src.config import settings
 
 
 def main() -> None:

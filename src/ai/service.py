@@ -16,7 +16,7 @@ from typing import Any, Dict
 from mcp import Client
 from mcp.client.stdio import StdioServerParameters
 from ollama import AsyncClient
-from src.services.field_dictionary import AI_SCIENCE_RULES, format_field_definitions
+from src.ai.field_dictionary import AI_SCIENCE_RULES, format_field_definitions
 logger = logging.getLogger("exoplanet.ai")
 
 QWEN_MODEL = "qwen3:8b"
@@ -32,7 +32,7 @@ async def answer_planet_question(message: str, planet_name: str) -> str:
     """
     server_params = StdioServerParameters(
         command=sys.executable,
-        args=["-m", "src.mcp.server"],
+        args=["-m", "src.ai.mcp.server"],
         cwd=str(Path(__file__).resolve().parents[2]),
     )
 

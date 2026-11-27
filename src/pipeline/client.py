@@ -18,7 +18,7 @@ from typing import Any, Optional
 import pandas as pd
 import requests
 
-from . import config
+from src import config
 from .schema import build_curated_select_clause
 
 logger = logging.getLogger(__name__)

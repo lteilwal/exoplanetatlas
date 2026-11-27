@@ -13,9 +13,9 @@ import logging
 import sys
 from pathlib import Path
 
-from src.core.config import settings
-from src.db.session import init_db
-from src.services.ingestion import ingest_from_csv
+from src.config import settings
+from src.database.connection import init_db
+from src.database.ingestion import ingest_from_csv
 
 logging.basicConfig(
     level=logging.INFO,

@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING
 from sqlalchemy import ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from src.db.base import Base
+from src.database.base import Base
 
 if TYPE_CHECKING:
-    from src.models.planet import Planet
+    from src.database.models.planet import Planet
 
 
 class Discovery(Base):
