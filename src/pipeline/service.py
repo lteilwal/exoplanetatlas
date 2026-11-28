@@ -56,7 +56,6 @@ def setup_logging(level: str = config.LOG_LEVEL) -> None:
 def run_pipeline(
     limit: Optional[int] = None, # No. of rows downloaded
     curated_only: bool = True, # NASA's curated "useful" columns
-    strict_filters: bool = False, # excludes planets with missing periods or masses
     raw_csv_path: Optional[str | Path] = None,
     processed_csv_path: Optional[str | Path] = None,
     metadata_json_path: Optional[str | Path] = None,
@@ -72,8 +71,6 @@ def run_pipeline(
     curated_only : bool, default True
         If True, queries the curated schema (~85 columns) for high speed and low bandwidth.
         If False, queries all 703 raw columns from pscomppars.
-    strict_filters : bool, default False
-        If True, excludes planets with missing periods or masses.
     raw_csv_path : str or Path, optional
         Destination path for raw CSV.
     processed_csv_path : str or Path, optional
@@ -122,7 +119,7 @@ def run_pipeline(
     logger.info("Step 2: Cleaning, validating, and calculating derived astronomical features")
 
     # processing.py called to refine data
-    processed_df, metadata = clean_dataframe(raw_df, strict_filters=strict_filters)
+    processed_df, metadata = clean_dataframe(raw_df)
 
     # Step 3: Persistence
     logger.info("Step 3: Persisting cleaned dataset, metadata report, and data dictionary")
@@ -204,7 +201,6 @@ def main() -> None:
     result = run_pipeline(
         limit=args.limit,
         curated_only=not args.full,
-        strict_filters=args.strict,
         use_existing_raw=args.from_raw,
     )
 

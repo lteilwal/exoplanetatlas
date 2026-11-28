@@ -52,7 +52,6 @@ def sanitize_dataframe(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
 
 def filter_and_validate(
     df: pd.DataFrame,
-    strict_filters: bool = False,
 ) -> tuple[pd.DataFrame, list[str]]:
     # Validate physical boundaries
     
@@ -119,17 +118,6 @@ def filter_and_validate(
             if "pl_rade" in val_df.columns:
                 val_df.loc[rad_outliers, "pl_rade"] = np.nan
             actions.append(f"Nullified {rad_outlier_count} extreme radius outliers (> {MAX_REASONABLE_PLANET_RADIUS_RJ} R_J)")
-
-    # Strict mode filter if requested
-    if strict_filters:
-        before_strict = len(val_df)
-        if "pl_orbper" in val_df.columns:
-            val_df = val_df[val_df["pl_orbper"].notna()]
-        if "st_mass" in val_df.columns:
-            val_df = val_df[val_df["st_mass"].notna()]
-        dropped_strict = before_strict - len(val_df)
-        if dropped_strict > 0:
-            actions.append(f"Strict filter: dropped {dropped_strict} rows lacking period or stellar mass")
 
     return val_df, actions
 
@@ -298,7 +286,6 @@ def select_schema_columns(df: pd.DataFrame) -> pd.DataFrame:
 
 def clean_dataframe(
     df: pd.DataFrame,
-    strict_filters: bool = False,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
     """
     Execute full cleaning, validation, enrichment, and schema alignment.
@@ -307,8 +294,6 @@ def clean_dataframe(
     ----------
     df : pd.DataFrame
         Raw ingested DataFrame.
-    strict_filters : bool, default False
-        Whether to discard rows missing period/mass.
 
     Returns
     -------
@@ -324,7 +309,6 @@ def clean_dataframe(
     all_actions.extend(acts)
 
     # 2. Filter & validate
-    validated_df, acts = filter_and_validate(sanitized_df, strict_filters=strict_filters)
     validated_df, acts = filter_and_validate(sanitized_df)
     all_actions.extend(acts)
 
