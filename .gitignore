@@ -50,3 +50,7 @@ Dockerfile
 docker-compose.yml
 backend.Dockerfile
 frontend/Dockerfile
+
+CLAUDE.md
+PLAN.md
+project-context.md

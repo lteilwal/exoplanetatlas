@@ -1,9 +1,4 @@
-"""
-AI Service integrating local Qwen via Ollama with the Exoplanet Atlas MCP server.
-
-Flow: Planet page -> question + planet data -> MCP -> local Qwen via Ollama -> concise answer
-Each query is independent, stateless, and grounded strictly on the selected planet's data.
-"""
+# AI Service
 
 from __future__ import annotations
 
@@ -23,13 +18,8 @@ QWEN_MODEL = "qwen3:8b"
 
 
 async def answer_planet_question(message: str, planet_name: str) -> str:
-    """
-    Answer a user's question regarding a specific exoplanet.
+    # Answer a user's question regarding a specific exoplanet.
 
-    Connects to the Exoplanet Atlas MCP server to fetch verified catalog records
-    for the planet (along with its host star, system, and discovery context),
-    then prompts local Qwen to produce a single concise, direct answer.
-    """
     server_params = StdioServerParameters(
         command=sys.executable,
         args=["-m", "src.ai.mcp.server"],
