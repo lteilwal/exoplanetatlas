@@ -152,7 +152,7 @@ def test_ai_chat_contract(client, monkeypatch):
     async def fake_answer(message, planet_name):
         return f"{planet_name}: {message}"
 
-    ai_routes = importlib.import_module("src.api.v1.ai")
+    ai_routes = importlib.import_module("src.api")
     monkeypatch.setattr(ai_routes, "answer_planet_question", fake_answer)
     r = client.post(f"{API}/ai/chat", json={"message": "What is the mass?", "planet_name": "TRAPPIST-1 e"})
     assert r.status_code == 200

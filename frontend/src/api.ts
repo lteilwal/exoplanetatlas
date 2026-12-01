@@ -3,16 +3,15 @@
  * Typed API Client for Exoplanet Atlas.
  */
 import {
+  AIChatResponse,
   CatalogFilterParams,
   PaginatedResponse,
   PlanetDetail,
   PlanetSummary,
-  StarDetail,
-  StarSummary,
   StatsResponse,
   SystemDetail,
   SystemSummary,
-} from "../types";
+} from "./types";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api/v1";
 
@@ -84,8 +83,8 @@ export const api = {
   async chatAi(
     message: string,
     planetName: string
-  ): Promise<{ message: string; response: string }> {
-    return request<{ message: string; response: string }>("/ai/chat", {
+  ): Promise<AIChatResponse> {
+    return request<AIChatResponse>("/ai/chat", {
       method: "POST",
       body: JSON.stringify({
         message,
@@ -115,26 +114,12 @@ export const api = {
     return request<SystemDetail>(`/systems/${encoded}`);
   },
 
-  async getStars(
-    params: {
-      page?: number;
-      page_size?: number;
-      search?: string;
-      spectral_type?: string;
-      min_mass_solar?: number;
-      max_mass_solar?: number;
-      min_temp_k?: number;
-      max_temp_k?: number;
-      sort_by?: string;
-      order?: "asc" | "desc";
-    } = {}
-  ): Promise<PaginatedResponse<StarSummary>> {
-    const qs = buildQueryString(params);
-    return request<PaginatedResponse<StarSummary>>(`/stars${qs}`);
-  },
-
-  async getStar(idOrName: string): Promise<StarDetail> {
-    const encoded = encodeURIComponent(idOrName.trim());
-    return request<StarDetail>(`/stars/${encoded}`);
+  // Uniformly random planet: pick a random position in the whole catalog (page_size=1).
+  async randomPlanetName(): Promise<string | null> {
+    const first = await this.getPlanets({ page: 1, page_size: 1 });
+    if (first.total === 0) return null;
+    const pick = Math.floor(Math.random() * first.total) + 1;
+    const res = await this.getPlanets({ page: pick, page_size: 1 });
+    return res.items[0]?.name ?? null;
   },
 };

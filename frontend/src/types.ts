@@ -1,6 +1,6 @@
 /**
  * Exoplanet Atlas TypeScript Data Types.
- * Matches backend schemas from Stage 2 and AI layer.
+ * Matches the backend response models (src/schemas.py).
  */
 
 export interface PaginatedResponse<T> {
@@ -172,35 +172,7 @@ export interface CatalogFilterParams {
   order?: "asc" | "desc";
 }
 
-export interface PlanetAISummaryResponse {
-  planet_name: string;
-  summary: string;
-  key_facts: string[];
-  tools_used?: string[];
-  source: string;
-}
-
-export interface PlanetQARequest {
-  question: string;
-}
-
-export interface PlanetQAResponse {
-  planet_name: string;
-  question: string;
-  answer: string;
-  confidence: string;
-  tools_used?: string[];
-  data_points_used: string[];
-}
-
-export interface AIChatRequest {
-  message: string;
-  context_planet?: string;
-}
-
 export interface AIChatResponse {
   message: string;
   response: string;
-  tools_used: string[];
-  source: string;
 }

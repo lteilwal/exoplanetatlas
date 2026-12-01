@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { api } from "../api/client";
+import { api } from "../api";
+import { ErrorState } from "../components/StatusMessage";
 import { MetricCard } from "../components/MetricCard";
 import { SystemArchitectureDiagram } from "../components/SystemArchitectureDiagram";
 import { SystemDetail } from "../types";
+import { fmt } from "../format";
 
 interface SystemDetailPageProps {
   systemName: string;
@@ -20,19 +22,23 @@ export const SystemDetailPage: React.FC<SystemDetailPageProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false; // ignore responses that arrive after navigating away
     const fetchDetail = async () => {
       setLoading(true);
       setError(null);
       try {
         const data = await api.getSystem(systemName);
-        setSystem(data);
+        if (!cancelled) setSystem(data);
       } catch (err: any) {
-        setError(err.message || "Failed to load system details");
+        if (!cancelled) setError(err.message || "Failed to load system details");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
     fetchDetail();
+    return () => {
+      cancelled = true;
+    };
   }, [systemName]);
 
   if (loading) {
@@ -49,10 +55,7 @@ export const SystemDetailPage: React.FC<SystemDetailPageProps> = ({
         <button onClick={onBack} className="btn-icon" style={{ marginBottom: "1.5rem" }}>
           ← BACK
         </button>
-        <div style={{ padding: "2rem", border: "1px solid var(--border)", backgroundColor: "var(--bg-card)", textAlign: "center" }}>
-          <div style={{ color: "var(--text-main)", marginBottom: "0.5rem" }}>ERROR FETCHING SYSTEM</div>
-          <div style={{ color: "var(--text-muted)" }}>{error || "System not found"}</div>
-        </div>
+        <ErrorState title="ERROR FETCHING SYSTEM" message={error || "System not found"} />
       </div>
     );
   }
@@ -93,7 +96,7 @@ export const SystemDetailPage: React.FC<SystemDetailPageProps> = ({
           <div className="grid-3col">
             <MetricCard
               label="Distance"
-              value={system.distance_pc ? system.distance_pc.toFixed(2) : null}
+              value={fmt(system.distance_pc, 2)}
               unit="pc"
               subValue={system.distance_pc ? `${(system.distance_pc * 3.262).toFixed(1)} ly` : undefined}
               highlight
@@ -108,12 +111,12 @@ export const SystemDetailPage: React.FC<SystemDetailPageProps> = ({
             />
             <MetricCard
               label="Parallax"
-              value={system.parallax_mas ? system.parallax_mas.toFixed(3) : null}
+              value={fmt(system.parallax_mas, 3)}
               unit="mas"
             />
             <MetricCard
               label="Proper Motion"
-              value={system.proper_motion_mas_yr ? system.proper_motion_mas_yr.toFixed(2) : null}
+              value={fmt(system.proper_motion_mas_yr, 2)}
               unit="mas/yr"
             />
             <MetricCard
@@ -129,10 +132,10 @@ export const SystemDetailPage: React.FC<SystemDetailPageProps> = ({
             <span>APPARENT PHOTOMETRY (MAGNITUDES)</span>
           </div>
           <div className="grid-4col">
-            <MetricCard label="Johnson V" value={system.v_mag ? system.v_mag.toFixed(2) : null} unit="mag" />
-            <MetricCard label="Gaia G" value={system.gaia_mag ? system.gaia_mag.toFixed(2) : null} unit="mag" />
-            <MetricCard label="TESS" value={system.tess_mag ? system.tess_mag.toFixed(2) : null} unit="mag" />
-            <MetricCard label="Kepler" value={system.kepler_mag ? system.kepler_mag.toFixed(2) : null} unit="mag" />
+            <MetricCard label="Johnson V" value={fmt(system.v_mag, 2)} unit="mag" />
+            <MetricCard label="Gaia G" value={fmt(system.gaia_mag, 2)} unit="mag" />
+            <MetricCard label="TESS" value={fmt(system.tess_mag, 2)} unit="mag" />
+            <MetricCard label="Kepler" value={fmt(system.kepler_mag, 2)} unit="mag" />
           </div>
         </div>
       </div>
@@ -159,13 +162,13 @@ export const SystemDetailPage: React.FC<SystemDetailPageProps> = ({
                   <div>
                     <span className="telemetry-item-label">RADIUS</span>
                     <span className="telemetry-item-val tabular-nums">
-                      {planet.radius_earth ? `${planet.radius_earth.toFixed(2)} R_E` : "—"}
+                      {fmt(planet.radius_earth, 2, "R_E")}
                     </span>
                   </div>
                   <div>
                     <span className="telemetry-item-label">PERIOD</span>
                     <span className="telemetry-item-val tabular-nums">
-                      {planet.orbital_period_days ? `${planet.orbital_period_days.toFixed(2)} d` : "—"}
+                      {fmt(planet.orbital_period_days, 2, "d")}
                     </span>
                   </div>
                   <div>
@@ -208,13 +211,13 @@ export const SystemDetailPage: React.FC<SystemDetailPageProps> = ({
                   <div>
                     <span className="telemetry-item-label">MASS</span>
                     <span className="telemetry-item-val tabular-nums">
-                      {star.mass_solar ? `${star.mass_solar.toFixed(2)} M_Sun` : "—"}
+                      {fmt(star.mass_solar, 2, "M_Sun")}
                     </span>
                   </div>
                   <div>
                     <span className="telemetry-item-label">RADIUS</span>
                     <span className="telemetry-item-val tabular-nums">
-                      {star.radius_solar ? `${star.radius_solar.toFixed(2)} R_Sun` : "—"}
+                      {fmt(star.radius_solar, 2, "R_Sun")}
                     </span>
                   </div>
                   <div>

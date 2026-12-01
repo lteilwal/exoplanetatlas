@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { api } from "./api";
 import { Footer } from "./components/Footer";
 import { Navbar } from "./components/Navbar";
 import { CatalogPage } from "./pages/CatalogPage";
@@ -11,6 +12,12 @@ export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<string>("catalog");
   const [selectedPlanetName, setSelectedPlanetName] = useState<string | null>(null);
   const [selectedSystemName, setSelectedSystemName] = useState<string | null>(null);
+  const [totalPlanets, setTotalPlanets] = useState<number | undefined>(undefined);
+
+  // Planet count for the navbar (silently omitted if the API is unreachable)
+  useEffect(() => {
+    api.getStats().then((s) => setTotalPlanets(s.total_planets)).catch(() => {});
+  }, []);
 
   // URL Hash Synchronizer for bookmarking and history
   useEffect(() => {
@@ -58,6 +65,7 @@ export const App: React.FC = () => {
         <Navbar
           currentTab={currentTab}
           onNavigate={navigate}
+          totalPlanets={totalPlanets}
         />
 
         {/* Dynamic Page Views */}

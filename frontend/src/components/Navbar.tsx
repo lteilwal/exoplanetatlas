@@ -9,7 +9,7 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({
   currentTab,
   onNavigate,
-  totalPlanets = 6354,
+  totalPlanets,
 }) => {
   return (
     <header className="navbar">
@@ -25,7 +25,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               </span>
             </div>
             <p className="brand-subtitle">
-              NASA EXOPLANET ARCHIVE // {totalPlanets.toLocaleString()} CONFIRMED
+              NASA EXOPLANET ARCHIVE{totalPlanets ? ` // ${totalPlanets.toLocaleString()} CONFIRMED` : ""}
             </p>
           </div>
         </div>

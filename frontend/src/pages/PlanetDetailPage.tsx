@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
-import { api } from "../api/client";
+import { api } from "../api";
+import { ErrorState } from "../components/StatusMessage";
 import { MetricCard } from "../components/MetricCard";
 import { OrbitDiagram } from "../components/OrbitDiagram";
 import { ScaleDiagram } from "../components/ScaleDiagram";
 import { PlanetDetail } from "../types";
+import { fmt } from "../format";
 
 interface PlanetDetailPageProps {
   planetName: string;
@@ -30,6 +32,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
   const [qaError, setQaError] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false; // ignore responses that arrive after navigating away
     const fetchDetail = async () => {
       setLoading(true);
       setError(null);
@@ -39,15 +42,18 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
 
       try {
         const data = await api.getPlanet(planetName);
-        setPlanet(data);
+        if (!cancelled) setPlanet(data);
       } catch (err: any) {
-        setError(err.message || "Failed to load planet details");
+        if (!cancelled) setError(err.message || "Failed to load planet details");
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     };
 
     fetchDetail();
+    return () => {
+      cancelled = true;
+    };
   }, [planetName]);
 
   const handleAskQuestion = async (
@@ -78,12 +84,8 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
   const handleRandomPlanet = async () => {
     setRollingRandom(true);
     try {
-      const randomPage = Math.floor(Math.random() * 150) + 1;
-      const res = await api.getPlanets({ page: randomPage, page_size: 20 });
-      if (res.items.length > 0) {
-        const randomIndex = Math.floor(Math.random() * res.items.length);
-        onSelectPlanet(res.items[randomIndex].name);
-      }
+      const name = await api.randomPlanetName();
+      if (name) onSelectPlanet(name);
     } catch (err) {
       console.error("Failed to select random planet", err);
     } finally {
@@ -105,10 +107,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
         <button onClick={onBack} className="btn-icon" style={{ marginBottom: "1.5rem" }}>
           ← ALL PLANETS
         </button>
-        <div style={{ padding: "2rem", border: "1px solid var(--border)", backgroundColor: "var(--bg-card)", textAlign: "center" }}>
-          <div style={{ color: "var(--text-main)", marginBottom: "0.5rem" }}>ERROR FETCHING PLANET DOSSIER</div>
-          <div style={{ color: "var(--text-muted)" }}>{error || "Planet not found"}</div>
-        </div>
+        <ErrorState title="ERROR FETCHING PLANET DOSSIER" message={error || "Planet not found"} />
       </div>
     );
   }
@@ -202,21 +201,21 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
             <div className="grid-4col">
               <MetricCard
                 label="Radius (Earth)"
-                value={planet.radius_earth ? planet.radius_earth.toFixed(2) : null}
+                value={fmt(planet.radius_earth, 2)}
                 unit="R_E"
                 subValue={planet.radius_jupiter ? `${planet.radius_jupiter.toFixed(3)} R_J` : undefined}
                 highlight
               />
               <MetricCard
                 label="Mass (Earth)"
-                value={planet.mass_earth ? planet.mass_earth.toFixed(2) : null}
+                value={fmt(planet.mass_earth, 2)}
                 unit="M_E"
                 subValue={planet.mass_jupiter ? `${planet.mass_jupiter.toFixed(3)} M_J` : undefined}
                 highlight
               />
               <MetricCard
                 label="Mean Density"
-                value={planet.density_g_cm3 ? planet.density_g_cm3.toFixed(2) : null}
+                value={fmt(planet.density_g_cm3, 2)}
                 unit="g/cm³"
                 subValue="Bulk Structure"
               />
@@ -235,12 +234,12 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
             <div className="grid-4col">
               <MetricCard
                 label="Orbital Period"
-                value={planet.orbital_period_days ? planet.orbital_period_days.toFixed(3) : null}
+                value={fmt(planet.orbital_period_days, 3)}
                 unit="days"
               />
               <MetricCard
                 label="Semi-Major Axis"
-                value={planet.semi_major_axis_au ? planet.semi_major_axis_au.toFixed(4) : null}
+                value={fmt(planet.semi_major_axis_au, 4)}
                 unit="AU"
               />
               <MetricCard
@@ -249,7 +248,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
               />
               <MetricCard
                 label="Inclination"
-                value={planet.inclination_deg ? planet.inclination_deg.toFixed(2) : null}
+                value={fmt(planet.inclination_deg, 2)}
                 unit="deg"
               />
             </div>
@@ -270,7 +269,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
               />
               <MetricCard
                 label="Insolation Flux"
-                value={planet.insolation_earth ? planet.insolation_earth.toFixed(2) : null}
+                value={fmt(planet.insolation_earth, 2)}
                 unit="S_E"
                 subValue="Earth Equivalent"
               />
@@ -300,13 +299,13 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
                 <div>
                   <span className="telemetry-item-label">STELLAR MASS</span>
                   <span className="telemetry-item-val tabular-nums">
-                    {planet.star.mass_solar ? `${planet.star.mass_solar.toFixed(2)} M_Sun` : "—"}
+                    {fmt(planet.star.mass_solar, 2, "M_Sun")}
                   </span>
                 </div>
                 <div>
                   <span className="telemetry-item-label">STELLAR RADIUS</span>
                   <span className="telemetry-item-val tabular-nums">
-                    {planet.star.radius_solar ? `${planet.star.radius_solar.toFixed(2)} R_Sun` : "—"}
+                    {fmt(planet.star.radius_solar, 2, "R_Sun")}
                   </span>
                 </div>
                 <div>
@@ -373,7 +372,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
             <div className="panel-header">
               <span>FACTUAL ARCHIVAL Q&A</span>
               <span style={{ fontSize: "0.65rem", color: "var(--text-dim)" }}>
-                MCP → LOCAL QWEN (STATELESS)
+                MCP → LLM (STATELESS)
               </span>
             </div>
 

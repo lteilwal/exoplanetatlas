@@ -7,7 +7,7 @@ export const Footer: React.FC = () => {
         <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
           <span style={{ color: "var(--text-main)" }}>EXOPLANET ATLAS</span>
           <span style={{ color: "var(--border-hover)" }}>|</span>
-          <span>STAGE 3 SCIENTIFIC TERMINAL & DATA PLATFORM</span>
+          <span>SCIENTIFIC TERMINAL & DATA PLATFORM</span>
         </div>
 
         <div className="footer-links">

@@ -12,6 +12,28 @@ from src.database.models import Discovery, Planet, Star, System
 # get_item_by_ functions => get single item from list
 # get_aggregate_stats => statistics for the whole catalog
 
+def _page(db, query, total, sort_map, sort_by, order, label, tiebreak, page, page_size, unique=False):
+    # Sort (NULLs last, name tiebreak), paginate and return (items, total, total_pages).
+    sort_key = sort_by.lower()
+    if sort_key not in sort_map:
+        raise ValueError(f"Invalid {label} sort field: {sort_by}")
+    column = sort_map[sort_key]
+    direction = column.desc() if order.lower() == "desc" else column.asc()
+    query = query.order_by(direction.nullslast(), tiebreak.asc()).offset((page - 1) * page_size).limit(page_size)
+    result = db.scalars(query)
+    items = list((result.unique() if unique else result).all())
+    return items, total, max(1, math.ceil(total / page_size))
+
+
+def _find(db, query, model, identifier):
+    # Look up one row by integer id or by name (case- and space-insensitive).
+    identifier = identifier.strip()
+    if identifier.isdigit():
+        return db.scalar(query.where(model.id == int(identifier)))
+    normalized = identifier.replace(" ", "").lower()
+    return db.scalar(query.where(func.lower(func.replace(model.name, " ", "")) == normalized))
+
+
 def get_planets(
     db: Session,
     page: int = 1,
@@ -111,8 +133,8 @@ def get_planets(
     count_query = select(func.count(func.distinct(query.subquery().c.id)))
     total_items = db.scalar(count_query) or 0
 
-    # 5. Sorting
-    sort_column_map = {
+    # 5. Sort and paginate
+    sort_map = {
         "name": Planet.name,
         "period": Planet.orbital_period_days,
         "radius": Planet.radius_earth,
@@ -121,31 +143,11 @@ def get_planets(
         "distance": System.distance_pc,
         "year": Discovery.discovery_year,
     }
-
-    sort_key = sort_by.lower()
-    if sort_key not in sort_column_map:
-        raise ValueError(f"Invalid planet sort field: {sort_by}")
-    sort_target = sort_column_map[sort_key]
-
-    if order.lower() == "desc":
-        query = query.order_by(sort_target.desc().nullslast(), Planet.name.asc())
-    else:
-        query = query.order_by(sort_target.asc().nullslast(), Planet.name.asc())
-
-    # 6. Pagination
-    offset = (page - 1) * page_size
-    query = query.offset(offset).limit(page_size)
-
-    items = list(db.scalars(query).unique().all())
-    total_pages = max(1, math.ceil(total_items / page_size))
-
-    return items, total_items, total_pages
+    return _page(db, query, total_items, sort_map, sort_by, order, "planet", Planet.name, page, page_size, unique=True)
 
 
 def get_planet_by_id_or_name(db: Session, identifier: str) -> Optional[Planet]:
-    # Retrieve a single planet by integer ID or unique name.
-    identifier = identifier.strip()
-
+    # Retrieve a single row with its relations by integer ID or unique name.
     query = (
         select(Planet)
         .options(
@@ -154,19 +156,7 @@ def get_planet_by_id_or_name(db: Session, identifier: str) -> Optional[Planet]:
             joinedload(Planet.star),
         )
     )
-
-    if identifier.isdigit():
-        return db.scalar(query.where(Planet.id == int(identifier)))
-
-    normalized_name = identifier.replace(" ", "").lower()
-
-    return db.scalar(
-        query.where(
-            func.lower(func.replace(Planet.name, " ", "")) == normalized_name
-        )
-    )
-
-
+    return _find(db, query, Planet, identifier)
 
 def get_systems(
     db: Session,
@@ -197,37 +187,17 @@ def get_systems(
     count_query = select(func.count()).select_from(query.subquery())
     total_items = db.scalar(count_query) or 0
 
-    # Sort
     sort_map = {
         "name": System.name,
         "distance": System.distance_pc,
         "planets": System.planet_count,
         "stars": System.star_count,
     }
-
-    sort_key = sort_by.lower()
-    if sort_key not in sort_map:
-        raise ValueError(f"Invalid system sort field: {sort_by}")
-    sort_col = sort_map[sort_key]
-
-    if order.lower() == "desc":
-        query = query.order_by(sort_col.desc().nullslast(), System.name.asc())
-    else:
-        query = query.order_by(sort_col.asc().nullslast(), System.name.asc())
-
-    offset = (page - 1) * page_size
-    query = query.offset(offset).limit(page_size)
-
-    items = list(db.scalars(query).all())
-    total_pages = max(1, math.ceil(total_items / page_size))
-
-    return items, total_items, total_pages
+    return _page(db, query, total_items, sort_map, sort_by, order, "system", System.name, page, page_size)
 
 
 def get_system_by_id_or_name(db: Session, identifier: str) -> Optional[System]:
-
-    # Retrieve single system with constituent stars and orbiting planets.
-    identifier = identifier.strip()
+    # Retrieve a single row with its relations by integer ID or unique name.
     query = (
         select(System)
         .options(
@@ -235,18 +205,7 @@ def get_system_by_id_or_name(db: Session, identifier: str) -> Optional[System]:
             selectinload(System.planets).selectinload(Planet.discovery),
         )
     )
-
-    if identifier.isdigit():
-        return db.scalar(query.where(System.id == int(identifier)))
-
-    normalized_name = identifier.replace(" ", "").lower()
-    return db.scalar(
-        query.where(
-            func.lower(func.replace(System.name, " ", "")) == normalized_name
-        )
-    )
-
-
+    return _find(db, query, System, identifier)
 
 def get_stars(
     db: Session,
@@ -288,44 +247,16 @@ def get_stars(
         "mass": Star.mass_solar,
         "radius": Star.radius_solar,
     }
-
-    sort_key = sort_by.lower()
-    if sort_key not in sort_map:
-        raise ValueError(f"Invalid star sort field: {sort_by}")
-    sort_col = sort_map[sort_key]
-
-    if order.lower() == "desc":
-        query = query.order_by(sort_col.desc().nullslast(), Star.name.asc())
-    else:
-        query = query.order_by(sort_col.asc().nullslast(), Star.name.asc())
-
-    offset = (page - 1) * page_size
-    query = query.offset(offset).limit(page_size)
-
-    items = list(db.scalars(query).all())
-    total_pages = max(1, math.ceil(total_items / page_size))
-
-    return items, total_items, total_pages
+    return _page(db, query, total_items, sort_map, sort_by, order, "star", Star.name, page, page_size)
 
 
 def get_star_by_id_or_name(db: Session, identifier: str) -> Optional[Star]:
-
-    # Retrieve single star with orbiting planets.
-    identifier = identifier.strip()
+    # Retrieve a single row with its relations by integer ID or unique name.
     query = select(Star).options(
         selectinload(Star.planets).selectinload(Planet.discovery),
         selectinload(Star.system),
     )
-
-    if identifier.isdigit():
-        return db.scalar(query.where(Star.id == int(identifier)))
-
-    normalized_name = identifier.replace(" ", "").lower()
-    return db.scalar(
-        query.where(
-            func.lower(func.replace(Star.name, " ", "")) == normalized_name
-        )
-    )
+    return _find(db, query, Star, identifier)
 
 def get_aggregate_stats(db: Session) -> dict:
     # Compute aggregate summary statistics for the exoplanet catalog.

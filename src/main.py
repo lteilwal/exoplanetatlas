@@ -6,16 +6,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from src.api.v1.router import api_v1_router
-from src.config import settings
+from src.api import api_router
+from src.config import configure_logging, settings
 from src.database.connection import init_db
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s | %(levelname)-7s | %(name)s | %(message)s",
-    datefmt="%Y-%m-%d %H:%M:%S",
-)
+configure_logging()
 logger = logging.getLogger("exoplanet_api")
 
 
@@ -48,7 +43,7 @@ app.add_middleware(
 )
 
 # Mount API v1 router
-app.include_router(api_v1_router, prefix=settings.API_V1_STR)
+app.include_router(api_router, prefix=settings.API_V1_STR)
 
 @app.get("/", tags=["Root"], summary="Root Status")
 def root():

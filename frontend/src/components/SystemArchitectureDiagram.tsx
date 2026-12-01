@@ -5,14 +5,12 @@ interface SystemArchitectureDiagramProps {
   systemName: string;
   planets: PlanetSummary[];
   onSelectPlanet?: (planetName: string) => void;
-  selectedPlanetName?: string;
 }
 
 export const SystemArchitectureDiagram: React.FC<SystemArchitectureDiagramProps> = ({
   systemName,
   planets,
   onSelectPlanet,
-  selectedPlanetName,
 }) => {
   // Sort planets by semi-major axis or orbital period
   const sortedPlanets = [...planets].sort((a, b) => {
@@ -70,7 +68,6 @@ export const SystemArchitectureDiagram: React.FC<SystemArchitectureDiagramProps>
 
           {/* Planets arrayed */}
           {sortedPlanets.map((planet, idx) => {
-            const isSelected = selectedPlanetName === planet.name;
             const rEarth = planet.radius_earth || 1.0;
             const sizePx = Math.min(24, Math.max(8, rEarth * 4));
 
@@ -84,8 +81,8 @@ export const SystemArchitectureDiagram: React.FC<SystemArchitectureDiagramProps>
                   alignItems: "center",
                   cursor: "pointer",
                   padding: "0.5rem",
-                  border: isSelected ? "1px solid #ffffff" : "1px solid transparent",
-                  backgroundColor: isSelected ? "var(--bg-elevated)" : "transparent",
+                  border: "1px solid transparent",
+                  backgroundColor: "transparent",
                   transition: "all 0.15s ease",
                 }}
               >
@@ -104,8 +101,8 @@ export const SystemArchitectureDiagram: React.FC<SystemArchitectureDiagramProps>
                     width: `${sizePx}px`,
                     height: `${sizePx}px`,
                     borderRadius: "50%",
-                    border: isSelected ? "1px solid #ffffff" : "1px solid var(--text-muted)",
-                    backgroundColor: isSelected ? "#ffffff" : "var(--bg-elevated)",
+                    border: "1px solid var(--text-muted)",
+                    backgroundColor: "var(--bg-elevated)",
                     transition: "transform 0.15s ease",
                   }}
                 />
@@ -115,8 +112,8 @@ export const SystemArchitectureDiagram: React.FC<SystemArchitectureDiagramProps>
                   style={{
                     fontSize: "0.65rem",
                     marginTop: "0.5rem",
-                    fontWeight: isSelected ? "bold" : 500,
-                    color: isSelected ? "var(--text-main)" : "var(--text-silver)",
+                    fontWeight: 500,
+                    color: "var(--text-silver)",
                     maxWidth: "80px",
                     overflow: "hidden",
                     textOverflow: "ellipsis",

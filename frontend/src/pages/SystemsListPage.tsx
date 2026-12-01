@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { api } from "../api/client";
+import { api } from "../api";
+import { ErrorState, LoadingState } from "../components/StatusMessage";
 import { Pagination } from "../components/Pagination";
 import { SystemSummary } from "../types";
+import { fmt } from "../format";
 
 interface SystemsListPageProps {
   onSelectSystem: (name: string) => void;
@@ -19,7 +21,7 @@ export const SystemsListPage: React.FC<SystemsListPageProps> = ({ onSelectSystem
   const [search, setSearch] = useState("");
   const [minPlanets, setMinPlanets] = useState<number | undefined>(undefined);
   const [sortBy, setSortBy] = useState("name");
-  const [order] = useState<"asc" | "desc">("asc");
+  const [order, setOrder] = useState<"asc" | "desc">("asc");
 
   const loadSystems = async () => {
     setLoading(true);
@@ -111,32 +113,22 @@ export const SystemsListPage: React.FC<SystemsListPageProps> = ({ onSelectSystem
               <option value="distance">Distance</option>
               <option value="stars">Star Count</option>
             </select>
+            <button
+              onClick={() => { setOrder(order === "asc" ? "desc" : "asc"); setPage(1); }}
+              className="btn-icon"
+              title="Toggle sort direction"
+            >
+              {order === "asc" ? "↑ ASC" : "↓ DESC"}
+            </button>
           </div>
         </div>
       </div>
 
       {/* Grid of Systems */}
       {loading ? (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "5rem 0",
-            border: "1px solid var(--border)",
-            backgroundColor: "var(--bg-card)",
-            color: "var(--text-muted)",
-          }}
-        >
-          <div style={{ fontSize: "1.25rem", marginBottom: "0.5rem" }}>⚙</div>
-          <span>RETRIEVING SYSTEM ARCHITECTURES...</span>
-        </div>
+        <LoadingState>RETRIEVING SYSTEM ARCHITECTURES...</LoadingState>
       ) : error ? (
-        <div style={{ padding: "2rem", border: "1px solid var(--border)", backgroundColor: "var(--bg-card)", textAlign: "center" }}>
-          <div style={{ color: "var(--text-main)", marginBottom: "0.5rem" }}>ERROR FETCHING SYSTEMS</div>
-          <div style={{ color: "var(--text-muted)" }}>{error}</div>
-        </div>
+        <ErrorState title="ERROR FETCHING SYSTEMS" message={error} />
       ) : (
         <div className="card-grid">
           {systems.map((sys) => (
@@ -159,7 +151,7 @@ export const SystemsListPage: React.FC<SystemsListPageProps> = ({ onSelectSystem
                   <div>
                     <span className="telemetry-item-label">DISTANCE</span>
                     <span className="telemetry-item-val tabular-nums">
-                      {sys.distance_pc ? `${sys.distance_pc.toFixed(1)} pc` : "—"}
+                      {fmt(sys.distance_pc, 1, "pc")}
                     </span>
                   </div>
                   <div>

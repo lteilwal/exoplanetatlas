@@ -1,10 +1,12 @@
 import React from "react";
 import { PlanetSummary } from "../types";
+import { fmt } from "../format";
 
 interface PlanetTableProps {
   planets: PlanetSummary[];
   onSelect: (name: string) => void;
   sortBy: string;
+  order: "asc" | "desc";
   onSortChange: (sortBy: string) => void;
 }
 
@@ -12,13 +14,14 @@ export const PlanetTable: React.FC<PlanetTableProps> = ({
   planets,
   onSelect,
   sortBy,
+  order,
   onSortChange,
 }) => {
   const renderSortHeader = (label: string, field: string) => {
     const isActive = sortBy === field;
     return (
       <th onClick={() => onSortChange(field)} className="sortable">
-        <span>{label}</span> {isActive ? "↕" : ""}
+        <span>{label}</span> {isActive ? (order === "asc" ? "↑" : "↓") : ""}
       </th>
     );
   };
@@ -34,7 +37,7 @@ export const PlanetTable: React.FC<PlanetTableProps> = ({
             {renderSortHeader("MASS (M_E)", "mass")}
             {renderSortHeader("PERIOD (DAYS)", "period")}
             {renderSortHeader("TEMP (K)", "temp")}
-            {renderSortHeader("METHOD", "method")}
+            <th>METHOD</th>
             {renderSortHeader("YEAR", "year")}
           </tr>
         </thead>
@@ -54,17 +57,17 @@ export const PlanetTable: React.FC<PlanetTableProps> = ({
 
                 {/* Radius */}
                 <td className="tabular-nums" style={{ color: "var(--text-main)" }}>
-                  {planet.radius_earth ? planet.radius_earth.toFixed(2) : "—"}
+                  {fmt(planet.radius_earth, 2)}
                 </td>
 
                 {/* Mass */}
                 <td className="tabular-nums" style={{ color: "var(--text-main)" }}>
-                  {planet.mass_earth ? planet.mass_earth.toFixed(2) : "—"}
+                  {fmt(planet.mass_earth, 2)}
                 </td>
 
                 {/* Period */}
                 <td className="tabular-nums" style={{ color: "var(--text-main)" }}>
-                  {planet.orbital_period_days ? planet.orbital_period_days.toFixed(2) : "—"}
+                  {fmt(planet.orbital_period_days, 2)}
                 </td>
 
                 {/* Temp */}

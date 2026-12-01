@@ -57,7 +57,6 @@ def test_system_mapping(loaded_db):
     assert s.gaia_mag == pytest.approx(15.6)
 
 
-@pytest.mark.xfail(strict=True, reason="B1: kepler_mag is read from sy_kmag instead of sy_kepmag")
 def test_kepler_magnitude_uses_kepler_band(loaded_db):
     assert _system(loaded_db, "TRAPPIST-1").kepler_mag == pytest.approx(16.2)
 
@@ -85,7 +84,6 @@ def test_reingest_updates_planets(loaded_db, processed_csv):
     assert p.discovery.discovery_year == 2018
 
 
-@pytest.mark.xfail(strict=True, reason="B2: existing systems/stars are not updated on re-ingest")
 def test_reingest_updates_systems_and_stars(loaded_db, processed_csv):
     df = pd.read_csv(processed_csv)
     df.loc[df["sy_name"] == "TRAPPIST-1", "sy_dist"] = 12.5
@@ -97,14 +95,39 @@ def test_reingest_updates_systems_and_stars(loaded_db, processed_csv):
     assert loaded_db.scalar(select(Star).where(Star.name == "TRAPPIST-1")).effective_temp_k == pytest.approx(2600.0)
 
 
-@pytest.mark.xfail(strict=True, reason="B3: default CSV path is a str, so .exists() raises AttributeError")
 def test_missing_default_csv_raises_file_not_found(monkeypatch, tmp_path):
     import src.database.ingestion as ingestion
 
-    monkeypatch.setattr(ingestion.settings, "PROCESSED_CSV_PATH", str(tmp_path / "missing.csv"))
+    monkeypatch.setattr(ingestion.config, "PROCESSED_PLANETS_FILE", tmp_path / "missing.csv")
     with pytest.raises(FileNotFoundError):
         ingestion.ingest_from_csv()
 
 
 def test_discoveries_are_one_per_planet(loaded_db):
     assert loaded_db.scalar(select(func.count(Discovery.id))) == 3
+
+
+def test_reingest_is_idempotent(loaded_db, processed_csv):
+    stats = ingest_from_csv(csv_path=processed_csv, db=loaded_db)
+    assert (stats["systems_count"], stats["stars_count"], stats["planets_count"], stats["discoveries_count"]) == (2, 2, 3, 3)
+
+
+def test_reingest_repairs_stale_kepler_mag(loaded_db, processed_csv):
+    # Simulates the old mapping bug: kepler_mag copied from k_mag. Re-loading must repair it in place.
+    system = _system(loaded_db, "TRAPPIST-1")
+    system.kepler_mag = system.k_mag
+    loaded_db.commit()
+    assert system.kepler_mag == pytest.approx(10.3)
+
+    ingest_from_csv(csv_path=processed_csv, db=loaded_db)
+    loaded_db.expire_all()
+    system = _system(loaded_db, "TRAPPIST-1")
+    assert system.kepler_mag == pytest.approx(16.2) and system.k_mag == pytest.approx(10.3)
+    assert loaded_db.scalar(select(func.count(System.id))) == 2
+
+
+def test_reingest_keeps_planets_missing_from_csv(loaded_db, processed_csv):
+    df = pd.read_csv(processed_csv)
+    df[df["pl_name"] != "Kepler-22 b"].to_csv(processed_csv, index=False)
+    stats = ingest_from_csv(csv_path=processed_csv, db=loaded_db)
+    assert stats["planets_count"] == 3  # nothing is deleted

@@ -1,14 +1,17 @@
 """
-Configuration constants for the Exoplanet Atlas data acquisition pipeline.
+Settings (environment / .env) and fixed constants for Exoplanet Atlas.
 
-Table: `pscomppars` (Planetary Systems Composite Parameters)
+NASA table: `pscomppars` (Planetary Systems Composite Parameters)
 Source: https://exoplanetarchive.ipac.caltech.edu/docs/API_PS_columns.html
 """
+import logging
+import sys
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Exoplanet Atlas"
@@ -26,12 +29,14 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str
 
-    PROCESSED_CSV_PATH: str = str(
-        PROJECT_ROOT / "data" / "processed" / "exoplanets_processed.csv"
-    )
-    RAW_CSV_PATH: str = str(
-        PROJECT_ROOT / "data" / "raw" / "exoplanets_raw.csv"
-    )
+    # AI Q&A. LLM_PROVIDER: "cloud" (OpenAI-compatible API such as Groq) or "ollama" (local).
+    LLM_PROVIDER: str = "cloud"
+    LLM_BASE_URL: str = "https://api.groq.com/openai/v1"
+    LLM_API_KEY: str = ""
+    LLM_MODEL: str = ""  # cloud model id, e.g. openai/gpt-oss-20b
+    OLLAMA_MODEL: str = "qwen3:8b"
+    OLLAMA_HOST: str = ""  # empty = Ollama default (http://localhost:11434)
+    OLLAMA_NUM_CTX: int = 8192  # context window; Ollama defaults to 4096, too small for record + definitions
 
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
@@ -39,45 +44,52 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+
 settings = Settings()
+
+# Directories and data files
 DATA_DIR: Path = PROJECT_ROOT / "data"
 RAW_DATA_DIR: Path = DATA_DIR / "raw"
 PROCESSED_DATA_DIR: Path = DATA_DIR / "processed"
 LOGS_DIR: Path = PROJECT_ROOT / "logs"
-DOCS_DIR: Path = PROJECT_ROOT / "docs"
 
-# Target Data Files
 RAW_CSV_FILE: Path = RAW_DATA_DIR / "exoplanets_raw.csv"
 PROCESSED_PLANETS_FILE: Path = PROCESSED_DATA_DIR / "exoplanets_processed.csv"
 PROCESSED_METADATA_FILE: Path = PROCESSED_DATA_DIR / "exoplanets_metadata.json"
 DATA_DICTIONARY_FILE: Path = PROJECT_ROOT / "data_dictionary.json"
 LOG_FILE: Path = LOGS_DIR / "exoplanet_pipeline.log"
 
-# TAP Service Configuration
+# NASA TAP service
 NASA_TAP_URL: str = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
-DEFAULT_TABLE: str = "pscomppars" # 1 composite row per confirmed planet
-
-# HTTP User-Agent for polite API requests
+DEFAULT_TABLE: str = "pscomppars"  # 1 composite row per confirmed planet
 HTTP_USER_AGENT: str = "ExoplanetAtlas-Pipeline/1.0 (NASA-TAP-Client)"
-
-# HTTP Settings
 HTTP_TIMEOUT_SECONDS: int = 120
 HTTP_RETRIES: int = 3
 HTTP_BACKOFF_SECONDS: float = 3.0
 
-# Logging Configuration
+# Logging
 LOG_LEVEL: str = "INFO"
 LOG_FORMAT: str = "%(asctime)s | %(levelname)-7s | %(name)s | %(message)s"
 LOG_DATE_FORMAT: str = "%Y-%m-%d %H:%M:%S"
 
-# Full table query (all 700+ raw columns)
-DEFAULT_FULL_QUERY: str = f"SELECT * FROM {DEFAULT_TABLE} ORDER BY pl_name"
-
-# Table default query
-DEFAULT_QUERY: str = DEFAULT_FULL_QUERY
-
 
 def ensure_directories() -> None:
-    """Create data, logs, and docs directories on disk if not already present."""
-    for directory in (DATA_DIR, RAW_DATA_DIR, PROCESSED_DATA_DIR, LOGS_DIR, DOCS_DIR):
+    """Create data and log directories if not already present."""
+    for directory in (DATA_DIR, RAW_DATA_DIR, PROCESSED_DATA_DIR, LOGS_DIR):
         directory.mkdir(parents=True, exist_ok=True)
+
+
+def configure_logging(level: str = LOG_LEVEL, log_to_file: bool = False) -> None:
+    """Single logging setup for every entry point. Safe to call more than once."""
+    root = logging.getLogger()
+    root.setLevel(getattr(logging, level.upper(), logging.INFO))
+    if root.handlers:
+        return
+    formatter = logging.Formatter(LOG_FORMAT, datefmt=LOG_DATE_FORMAT)
+    handlers: list[logging.Handler] = [logging.StreamHandler(sys.stdout)]
+    if log_to_file:
+        ensure_directories()
+        handlers.append(logging.FileHandler(LOG_FILE, encoding="utf-8"))
+    for handler in handlers:
+        handler.setFormatter(formatter)
+        root.addHandler(handler)

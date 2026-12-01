@@ -196,20 +196,6 @@ button, input, select {
   font-weight: 600;
 }
 
-.nav-badge {
-  margin-left: 0.25rem;
-  padding: 0 0.35rem;
-  font-size: 0.65rem;
-  background-color: var(--text-main);
-  color: #000000;
-  font-weight: bold;
-}
-
-.nav-btn.active .nav-badge {
-  background-color: #000000;
-  color: var(--text-main);
-}
-
 /* Footer */
 .footer {
   border-top: 1px solid var(--border);
@@ -774,41 +760,6 @@ button, input, select {
   border: 1px solid var(--border);
   background-color: var(--bg-surface);
   color: var(--text-main);
-}
-
-/* Comparison Matrix */
-.compare-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-}
-
-.compare-table th {
-  background-color: var(--bg-surface);
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border);
-  color: var(--text-main);
-  font-weight: 600;
-  min-width: 180px;
-}
-
-.compare-table td {
-  padding: 0.6rem 1rem;
-  border: 1px solid var(--border);
-  color: var(--text-main);
-}
-
-.compare-table td.param-col {
-  background-color: var(--bg-surface);
-  color: var(--text-muted);
-  font-weight: 500;
-  width: 200px;
-}
-
-.compare-table tr:hover td {
-  background-color: var(--bg-elevated);
 }
 
 /* Diagrams */

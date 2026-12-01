@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { api } from "../api/client";
+import { api } from "../api";
+import { ErrorState, LoadingState } from "../components/StatusMessage";
 import { CatalogFilterBar } from "../components/CatalogFilterBar";
 import { Pagination } from "../components/Pagination";
 import { PlanetCard } from "../components/PlanetCard";
@@ -78,13 +79,8 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   const handleRandomPlanet = async () => {
     setRollingRandom(true);
     try {
-      // Pick a random page from the estimated ~200 pages
-      const randomPage = Math.floor(Math.random() * Math.max(1, totalPages)) + 1;
-      const res = await api.getPlanets({ page: randomPage, page_size: 20 });
-      if (res.items.length > 0) {
-        const randomIndex = Math.floor(Math.random() * res.items.length);
-        onSelectPlanet(res.items[randomIndex].name);
-      }
+      const name = await api.randomPlanetName();
+      if (name) onSelectPlanet(name);
     } catch (err) {
       console.error("Failed to select random planet", err);
     } finally {
@@ -145,39 +141,10 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
 
       {/* Content Area */}
       {loading ? (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "5rem 0",
-            border: "1px solid var(--border)",
-            backgroundColor: "var(--bg-card)",
-            fontFamily: "var(--font-mono)",
-            color: "var(--text-muted)",
-          }}
-        >
-          <div style={{ fontSize: "1.25rem", marginBottom: "0.5rem" }}>⚙</div>
-          <span>QUERYING RELATIONAL DATABASE...</span>
-        </div>
+        <LoadingState>QUERYING RELATIONAL DATABASE...</LoadingState>
       ) : error ? (
-        <div
-          style={{
-            padding: "2rem",
-            border: "1px solid var(--border)",
-            backgroundColor: "var(--bg-card)",
-            textAlign: "center",
-            fontFamily: "var(--font-mono)",
-          }}
-        >
-          <div style={{ color: "var(--text-main)", marginBottom: "0.5rem" }}>ERROR FETCHING CATALOG DATA</div>
-          <div style={{ color: "var(--text-muted)", marginBottom: "1rem" }}>{error}</div>
-          <button onClick={loadData} className="btn-primary">
-            RETRY
-          </button>
-        </div>
-      ) : planets.length === 0 ? (
+        <ErrorState title="ERROR FETCHING CATALOG DATA" message={error} onRetry={loadData} />
+) : planets.length === 0 ? (
         <div
           style={{
             padding: "3rem",
@@ -210,6 +177,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
           planets={planets}
           onSelect={onSelectPlanet}
           sortBy={filters.sort_by || "name"}
+          order={filters.order || "asc"}
           onSortChange={handleSortChange}
         />
       )}

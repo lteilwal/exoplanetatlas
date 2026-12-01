@@ -96,3 +96,63 @@ def test_output_sorted_and_typed(raw_df):
     assert out["pl_orbper"].dtype == "float64"
     assert pd.api.types.is_string_dtype(out["pl_name"])
     assert meta["unique_host_stars"] == 2 and meta["multi_planet_systems"] == 1
+
+
+def test_output_columns_follow_field_table(raw_df):
+    from src import fields
+
+    df, _ = clean_dataframe(raw_df)
+    assert list(df.columns) == fields.column_names()  # 102 fetched + 3 derived, in order
+
+
+def test_query_selects_only_fetched_columns():
+    from src import fields
+    from src.pipeline.client import build_query
+
+    query = build_query(limit=5)
+    assert fields.select_clause() in query and "calc_density" not in query
+
+
+def test_run_pipeline_from_raw_file(raw_df, tmp_path):
+    # End to end without the network: raw CSV in, cleaned CSV + metadata + data dictionary out.
+    from src import fields
+    from src.pipeline.service import run_pipeline
+
+    raw = tmp_path / "raw.csv"
+    raw_df.to_csv(raw, index=False)
+    result = run_pipeline(
+        raw_csv_path=raw, use_existing_raw=True,
+        processed_csv_path=tmp_path / "out.csv", metadata_json_path=tmp_path / "meta.json", dict_path=tmp_path / "dict.json",
+    )
+    assert result["output_rows"] == 3 and result["columns_count"] == len(fields.FIELDS)
+    out = pd.read_csv(tmp_path / "out.csv")
+    assert list(out.columns) == fields.column_names()
+    assert (tmp_path / "meta.json").exists() and (tmp_path / "dict.json").exists()
+
+
+def test_fetch_csv_retries_server_errors(monkeypatch):
+    import requests
+
+    from src.pipeline import client
+
+    class Resp:
+        def __init__(self, code, text):
+            self.status_code, self.text = code, text
+
+    calls = iter([Resp(503, "busy"), Resp(200, "pl_name\nX b\n")])
+    monkeypatch.setattr(requests.Session, "post", lambda self, *a, **k: next(calls))
+    monkeypatch.setattr(client.time, "sleep", lambda s: None)
+    assert client.fetch_csv("SELECT 1").startswith("pl_name")
+
+
+def test_fetch_csv_rejects_error_documents(monkeypatch):
+    import requests
+
+    from src.pipeline import client
+
+    class Resp:
+        status_code, text = 200, '<?xml version="1.0"?><VOTABLE><INFO name="QUERY_STATUS" value="ERROR"/></VOTABLE>'
+
+    monkeypatch.setattr(requests.Session, "post", lambda self, *a, **k: Resp())
+    with pytest.raises(client.TAPError):
+        client.fetch_csv("SELECT 1")

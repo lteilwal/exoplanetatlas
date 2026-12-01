@@ -1,5 +1,6 @@
 import React from "react";
 import { PlanetSummary } from "../types";
+import { fmt } from "../format";
 
 interface PlanetCardProps {
   planet: PlanetSummary;
@@ -49,19 +50,19 @@ export const PlanetCard: React.FC<PlanetCardProps> = ({
           <div>
             <span className="telemetry-item-label">RADIUS</span>
             <span className="telemetry-item-val tabular-nums">
-              {planet.radius_earth ? `${planet.radius_earth.toFixed(2)} R_E` : "—"}
+              {fmt(planet.radius_earth, 2, "R_E")}
             </span>
           </div>
           <div>
             <span className="telemetry-item-label">MASS</span>
             <span className="telemetry-item-val tabular-nums">
-              {planet.mass_earth ? `${planet.mass_earth.toFixed(2)} M_E` : "—"}
+              {fmt(planet.mass_earth, 2, "M_E")}
             </span>
           </div>
           <div>
             <span className="telemetry-item-label">PERIOD</span>
             <span className="telemetry-item-val tabular-nums">
-              {planet.orbital_period_days ? `${planet.orbital_period_days.toFixed(2)} d` : "—"}
+              {fmt(planet.orbital_period_days, 2, "d")}
             </span>
           </div>
           <div>
