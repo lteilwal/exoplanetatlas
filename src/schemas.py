@@ -227,11 +227,22 @@ class AIChatRequest(BaseModel): # Question about current exoplanet
     provider: Optional[Literal["local", "cloud"]] = Field(None, description="LLM to use; omitted = server default")
 
 
+class AIUsage(BaseModel):
+    # None = the provider did not report it (not the same as 0).
+    input_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
+    total_tokens: Optional[int] = None
+    cost_usd: Optional[float] = Field(None, description="Estimated API cost; needs LLM_PRICING and reported usage")
+    cost_basis: str = Field("usage_unavailable", description="priced | no_pricing_configured | usage_unavailable | local")
+
+
 class AIChatResponse(BaseModel): # Conversational answer generated via MCP database tools
     message: str = Field(..., description="Original user message")
     response: str = Field(..., description="Grounded response")
     provider: Optional[str] = Field(None, description="Provider that answered (local or cloud)")
     model: Optional[str] = Field(None, description="Model name used by that provider")
+    usage: Optional[AIUsage] = Field(None, description="Token usage and cost of this question (all model calls)")
+    latency_ms: Optional[float] = Field(None, description="Total time to produce the answer")
 
 
 class AIProviderInfo(BaseModel):

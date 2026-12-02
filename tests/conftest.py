@@ -92,3 +92,13 @@ def loaded_db(db_session, processed_csv):
 
     ingest_from_csv(csv_path=processed_csv, db=db_session)
     return db_session
+
+
+@pytest.fixture(autouse=True)
+def _ai_test_defaults(monkeypatch):
+    # AI behaviour must not depend on the developer's .env: no relevance call, no tools, no usage log file.
+    from src.config import settings
+
+    for key, value in dict(AI_RELEVANCE_CHECK=False, AI_TOOLS_ENABLED=False, LLM_USAGE_LOG_FILE="",
+                           LLM_PRICING={}, LLM_MAX_OUTPUT_TOKENS=None).items():
+        monkeypatch.setattr(settings, key, value)

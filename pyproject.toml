@@ -19,6 +19,7 @@ dependencies = [
     "requests>=2.31.0",
     "httpx>=0.27.0",
     "mcp>=2.1.0,<3",
+    "jsonschema>=4.0",  # validates LLM tool-call arguments against the MCP tool schemas
 ]
 
 [tool.setuptools.packages.find]

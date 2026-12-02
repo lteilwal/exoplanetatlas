@@ -6,6 +6,7 @@ import {
   AIChatResponse,
   AIProviderId,
   AIProvidersResponse,
+  AIStreamEvent,
   CatalogFilterParams,
   PaginatedResponse,
   PlanetDetail,
@@ -65,6 +66,35 @@ async function request<T>(
   return response.json() as Promise<T>;
 }
 
+// The stream ended without a `done` or `error` event (connection lost, server stopped).
+export class StreamInterruptedError extends Error {
+  constructor() {
+    super("Connection lost before the answer was complete.");
+  }
+}
+
+// Split a buffer into complete Server-Sent Events; `rest` is the unfinished tail.
+export function parseSseBuffer(buffer: string): { events: AIStreamEvent[]; rest: string } {
+  const parts = buffer.replace(/\r\n/g, "\n").split("\n\n");
+  const rest = parts.pop() ?? "";
+  const events: AIStreamEvent[] = [];
+  for (const part of parts) {
+    let event = "";
+    const data: string[] = [];
+    for (const line of part.split("\n")) {
+      if (line.startsWith("event:")) event = line.slice(6).trim();
+      else if (line.startsWith("data:")) data.push(line.slice(5).trim());
+    }
+    if (!event || data.length === 0) continue;
+    try {
+      events.push({ event, data: JSON.parse(data.join("\n")) } as AIStreamEvent);
+    } catch {
+      // ignore a malformed event
+    }
+  }
+  return { events, rest };
+}
+
 export const api = {
   async getStats(): Promise<StatsResponse> {
     return request<StatsResponse>("/stats");
@@ -99,6 +129,42 @@ export const api = {
 
   async getAiProviders(): Promise<AIProvidersResponse> {
     return request<AIProvidersResponse>("/ai/providers");
+  },
+
+  // Streamed answer. Resolves after a `done` or `error` event; throws StreamInterruptedError if the connection
+  // ends first, and an AbortError if `signal` is aborted (STOP / navigation).
+  async streamChat(
+    message: string,
+    planetName: string,
+    provider: AIProviderId | undefined,
+    onEvent: (event: AIStreamEvent) => void,
+    signal: AbortSignal
+  ): Promise<void> {
+    const response = await fetch(`${API_BASE}/ai/chat/stream`, {
+      method: "POST",
+      signal,
+      headers: { Accept: "text/event-stream", "Content-Type": "application/json" },
+      body: JSON.stringify({ message, planet_name: planetName, ...(provider ? { provider } : {}) }),
+    });
+    if (!response.ok || !response.body) {
+      throw new Error(`AI request failed with status ${response.status}`);
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finished = false;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parsed = parseSseBuffer(buffer);
+      buffer = parsed.rest;
+      for (const event of parsed.events) {
+        onEvent(event);
+        if (event.event === "done" || event.event === "error") finished = true;
+      }
+    }
+    if (!finished) throw new StreamInterruptedError();
   },
 
   async getSystems(

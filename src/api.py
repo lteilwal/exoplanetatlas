@@ -1,12 +1,15 @@
 # REST API v1: planets, systems, stars, stats and AI Q&A.
+import json
+from contextlib import aclosing
 from dataclasses import asdict, dataclass
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from src.ai import providers
-from src.ai.service import answer_planet_question
+from src.ai.service import answer_planet, stream_planet_answer
 from src.config import settings
 from src.database import catalog
 from src.database.connection import get_db
@@ -176,15 +179,35 @@ async def chat_exoplanet_ai(request: AIChatRequest) -> AIChatResponse:
     Answer an independent factual question about a specific exoplanet.
     Restricted to the selected planet and its associated star, system, and discovery records.
     """
-    answer = await answer_planet_question(
-        message=request.message, planet_name=request.planet_name, provider=request.provider
-    )
-    used = providers.describe(request.provider)
+    answer = await answer_planet(message=request.message, planet_name=request.planet_name, provider=request.provider)
     return AIChatResponse(
         message=request.message,
-        response=answer,
-        provider=request.provider or providers.list_providers()["default"],
-        model=used["model"] or None,
+        response=answer.text,
+        provider=answer.provider,
+        model=answer.model,
+        usage=answer.usage,
+        latency_ms=answer.latency_ms,
+    )
+
+
+def _sse(event: dict) -> str:
+    return f"event: {event['event']}\ndata: {json.dumps(event['data'])}\n\n"
+
+
+@ai.post("/chat/stream", summary="Stream an answer as Server-Sent Events")
+async def chat_exoplanet_ai_stream(request: AIChatRequest) -> StreamingResponse:
+    """
+    Same question as `/ai/chat`, answered incrementally. Events: `start` (provider, model), `delta` (text),
+    `done` (full response, usage, latency) and `error`. `done` is sent only for a normally completed answer.
+    """
+
+    async def events():
+        async with aclosing(stream_planet_answer(request.message, request.planet_name, request.provider)) as stream:
+            async for event in stream:
+                yield _sse(event)
+
+    return StreamingResponse(
+        events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
     )
 
 

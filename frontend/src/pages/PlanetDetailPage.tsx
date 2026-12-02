@@ -1,11 +1,19 @@
-import React, { useEffect, useState } from "react";
-import { api } from "../api";
+import React, { useEffect, useRef, useState } from "react";
+import { api, StreamInterruptedError } from "../api";
 import { ErrorState } from "../components/StatusMessage";
 import { MetricCard } from "../components/MetricCard";
 import { OrbitDiagram } from "../components/OrbitDiagram";
 import { ScaleDiagram } from "../components/ScaleDiagram";
-import { AIProviderId, AIProviderInfo, PlanetDetail } from "../types";
+import { AIProviderId, AIProviderInfo, AIUsage, PlanetDetail } from "../types";
 import { fmt } from "../format";
+
+// Token usage and cost for display. Unreported figures are shown as n/a, never as 0.
+function usageText(u: AIUsage): string {
+  const tokens = (n: number | null) => (n === null ? "n/a" : n.toLocaleString());
+  const parts = [`${tokens(u.input_tokens)} in / ${tokens(u.output_tokens)} out tokens`];
+  if (u.cost_usd !== null) parts.push(`$${u.cost_usd.toFixed(6)}`);
+  return parts.join(" · ");
+}
 
 interface PlanetDetailPageProps {
   planetName: string;
@@ -27,14 +35,22 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
 
   // AI Q&A state: independent single query & answer
   const [qaInput, setQaInput] = useState("");
-  const [qaLoading, setQaLoading] = useState(false);
+  // One answer at a time, filled in as it streams. `stopped`/`interrupted`/`error` answers are never shown as complete.
   const [currentQA, setCurrentQA] = useState<{
     question: string;
     answer: string;
+    status: "streaming" | "done" | "stopped" | "interrupted" | "error";
     provider?: string | null;
     model?: string | null;
+    usage?: AIUsage | null;
+    latencyMs?: number | null;
+    message?: string;
   } | null>(null);
-  const [qaError, setQaError] = useState<string | null>(null);
+  const qaLoading = currentQA?.status === "streaming";
+  const abortRef = useRef<AbortController | null>(null);
+
+  // Abort a running stream when leaving the page or switching planet
+  useEffect(() => () => abortRef.current?.abort(), [planetName]);
 
   // LLM choice (local Ollama / cloud). Offered by the server; the choice is remembered in the browser.
   const [aiProviders, setAiProviders] = useState<AIProviderInfo[]>([]);
@@ -74,7 +90,6 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
       setLoading(true);
       setError(null);
       setCurrentQA(null);
-      setQaError(null);
       setQaInput("");
 
       try {
@@ -102,21 +117,49 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
     const query = (overrideQuestion ?? qaInput).trim();
     if (!query) return;
 
-    setQaLoading(true);
-    setQaError(null);
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const current = () => abortRef.current === controller; // ignore events of an older question
+    setCurrentQA({ question: query, answer: "", status: "streaming" });
+    if (!overrideQuestion) setQaInput("");
 
     try {
-      const res = await api.chatAi(query, planetName, aiProvider);
-      setCurrentQA({ question: query, answer: res.response, provider: res.provider, model: res.model });
-      if (!overrideQuestion) {
-        setQaInput("");
-      }
+      await api.streamChat(query, planetName, aiProvider, (ev) => {
+        if (!current()) return;
+        if (ev.event === "start") {
+          setCurrentQA((qa) => qa && { ...qa, provider: ev.data.provider, model: ev.data.model });
+        } else if (ev.event === "delta") {
+          setCurrentQA((qa) => qa && { ...qa, answer: qa.answer + ev.data.text });
+        } else if (ev.event === "done") {
+          setCurrentQA((qa) => qa && {
+            ...qa,
+            answer: ev.data.response,
+            status: "done",
+            provider: ev.data.provider,
+            model: ev.data.model,
+            usage: ev.data.usage,
+            latencyMs: ev.data.latency_ms,
+          });
+        } else {
+          setCurrentQA((qa) => qa && { ...qa, status: "error", message: ev.data.message });
+        }
+      }, controller.signal);
     } catch (err: any) {
-      setQaError(err.message || "Failed to query exoplanet AI service");
+      if (!current()) return;
+      if (err?.name === "AbortError") {
+        setCurrentQA((qa) => qa && { ...qa, status: "stopped" });
+      } else if (err instanceof StreamInterruptedError) {
+        setCurrentQA((qa) => qa && { ...qa, status: "interrupted", message: err.message });
+      } else {
+        setCurrentQA((qa) => qa && { ...qa, status: "error", message: err?.message || "Failed to query exoplanet AI service" });
+      }
     } finally {
-      setQaLoading(false);
+      if (current()) abortRef.current = null;
     }
   };
+
+  const stopAnswer = () => abortRef.current?.abort();
 
   const handleRandomPlanet = async () => {
     setRollingRandom(true);
@@ -467,19 +510,19 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
                 className="search-input"
                 disabled={qaLoading}
               />
-              <button type="submit" className="btn-primary" disabled={qaLoading}>
-                {qaLoading ? "QUERYING..." : "ASK"}
-              </button>
+              {qaLoading ? (
+                <button type="button" className="btn-primary" onClick={stopAnswer}>
+                  STOP
+                </button>
+              ) : (
+                <button type="submit" className="btn-primary">
+                  ASK
+                </button>
+              )}
             </form>
 
-            {/* Independent Q&A Result */}
-            {qaError && (
-              <div style={{ padding: "0.75rem", border: "1px solid var(--border)", backgroundColor: "var(--bg-card)", color: "#ff6b6b", fontSize: "0.75rem" }}>
-                {qaError}
-              </div>
-            )}
-
-            {currentQA && !qaError && (
+            {/* Streamed Q&A result */}
+            {currentQA && (
               <div
                 style={{
                   backgroundColor: "var(--bg-card)",
@@ -499,19 +542,32 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
                 >
                   QUESTION: {currentQA.question}
                 </div>
-                <div
-                  style={{
-                    color: "var(--text-main)",
-                    fontSize: "0.8rem",
-                    lineHeight: 1.6,
-                  }}
-                >
-                  {currentQA.answer}
-                </div>
+                {(currentQA.answer || currentQA.status === "streaming") && (
+                  <div style={{ color: "var(--text-main)", fontSize: "0.8rem", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
+                    {currentQA.answer}
+                    {currentQA.status === "streaming" && <span>▍</span>}
+                  </div>
+                )}
+                {currentQA.status === "stopped" && (
+                  <div style={{ color: "var(--text-dim)", fontSize: "0.7rem", marginTop: "0.4rem" }}>
+                    STOPPED — the answer above is incomplete.
+                  </div>
+                )}
+                {(currentQA.status === "interrupted" || currentQA.status === "error") && (
+                  <div style={{ color: "#ff6b6b", fontSize: "0.75rem", marginTop: "0.4rem" }}>
+                    {currentQA.status === "interrupted" ? "INTERRUPTED — " : ""}
+                    {currentQA.message}
+                    {currentQA.answer ? " The text above is incomplete." : ""}
+                  </div>
+                )}
                 {currentQA.provider && (
                   <div style={{ color: "var(--text-dim)", fontSize: "0.65rem", marginTop: "0.5rem" }}>
                     via {currentQA.provider.toUpperCase()}
                     {currentQA.model ? ` · ${currentQA.model}` : ""}
+                    {currentQA.status === "done" && currentQA.usage ? ` · ${usageText(currentQA.usage)}` : ""}
+                    {currentQA.status === "done" && currentQA.latencyMs != null
+                      ? ` · ${(currentQA.latencyMs / 1000).toFixed(1)} s`
+                      : ""}
                   </div>
                 )}
               </div>

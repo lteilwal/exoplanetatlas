@@ -34,7 +34,13 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "cloud"
     LLM_BASE_URL: str = "https://api.groq.com/openai/v1"
     LLM_API_KEY: SecretStr = SecretStr("")  # never printed or logged
-    LLM_TIMEOUT_SECONDS: float = 60.0  # cloud request timeout
+    LLM_TIMEOUT_SECONDS: float = 60.0  # cloud request timeout (per read, so also the streaming idle timeout)
+    LLM_MAX_OUTPUT_TOKENS: int | None = None  # optional cost guard; reasoning models count reasoning tokens too
+    # Prices in USD per million tokens, e.g. {"openai/gpt-oss-20b": {"input_per_mtok": 0.1, "output_per_mtok": 0.5}}
+    LLM_PRICING: dict[str, dict[str, float]] = {}
+    LLM_USAGE_LOG_FILE: str = "logs/llm_usage.jsonl"  # relative to the repo root; empty = log line only
+    AI_RELEVANCE_CHECK: bool = True  # classify questions first; unrelated ones get a fixed reply
+    AI_TOOLS_ENABLED: bool = False  # let the model request one round of validated MCP tool calls
     LLM_MODEL: str = ""  # cloud model id, e.g. openai/gpt-oss-20b
     OLLAMA_MODEL: str = "qwen3:8b"
     OLLAMA_HOST: str = ""  # empty = Ollama default (http://localhost:11434)

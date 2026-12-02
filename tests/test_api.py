@@ -148,6 +148,9 @@ def test_stats(client):
     assert body["planet_class_distribution"] == {"Terrestrial": 2, "Sub-Neptune": 1}
 
 
+from src.ai.service import AnswerResult
+
+
 def _llm_settings(monkeypatch, provider="cloud"):
     from pydantic import SecretStr
 
@@ -163,16 +166,21 @@ def test_ai_chat_contract(client, monkeypatch):
 
     async def fake_answer(message, planet_name, provider=None):
         seen["provider"] = provider
-        return f"{planet_name}: {message}"
+        info = importlib.import_module("src.ai.providers").describe(provider)
+        return AnswerResult(f"{planet_name}: {message}", provider or "cloud", info["model"],
+                            {"input_tokens": 7, "output_tokens": None, "total_tokens": None, "cost_usd": None,
+                             "cost_basis": "usage_unavailable"}, 12.5)
 
     _llm_settings(monkeypatch)
     ai_routes = importlib.import_module("src.api")
-    monkeypatch.setattr(ai_routes, "answer_planet_question", fake_answer)
-    # Old payload (no provider) still works; the response only adds provider and model.
+    monkeypatch.setattr(ai_routes, "answer_planet", fake_answer)
+    # Old payload (no provider) still works; the response only adds provider, model, usage and latency.
     r = client.post(f"{API}/ai/chat", json={"message": "What is the mass?", "planet_name": "TRAPPIST-1 e"})
     assert r.status_code == 200
     assert r.json() == {"message": "What is the mass?", "response": "TRAPPIST-1 e: What is the mass?",
-                        "provider": "cloud", "model": "cloud-model"}
+                        "provider": "cloud", "model": "cloud-model", "latency_ms": 12.5,
+                        "usage": {"input_tokens": 7, "output_tokens": None, "total_tokens": None, "cost_usd": None,
+                                  "cost_basis": "usage_unavailable"}}
     assert seen["provider"] is None
     r = client.post(f"{API}/ai/chat", json={"message": "What is the mass?", "planet_name": "TRAPPIST-1 e", "provider": "local"})
     assert (r.json()["provider"], r.json()["model"], seen["provider"]) == ("local", "qwen3:8b", "local")

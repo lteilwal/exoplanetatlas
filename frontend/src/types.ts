@@ -174,12 +174,42 @@ export interface CatalogFilterParams {
 
 export type AIProviderId = "local" | "cloud";
 
+// null = the provider did not report it (not the same as 0)
+export interface AIUsage {
+  input_tokens: number | null;
+  output_tokens: number | null;
+  total_tokens: number | null;
+  cost_usd: number | null;
+  cost_basis: string;
+}
+
 export interface AIChatResponse {
   message: string;
   response: string;
   provider?: string | null;
   model?: string | null;
+  usage?: AIUsage | null;
+  latency_ms?: number | null;
 }
+
+// Server-Sent Events of POST /ai/chat/stream
+export type AIStreamEvent =
+  | { event: "start"; data: { request_id: string; provider: string | null; model: string | null } }
+  | { event: "delta"; data: { text: string } }
+  | {
+      event: "done";
+      data: {
+        response: string;
+        kind: string;
+        filtered: boolean;
+        provider: string | null;
+        model: string | null;
+        usage: AIUsage | null;
+        latency_ms: number | null;
+        ttft_ms: number | null;
+      };
+    }
+  | { event: "error"; data: { message: string; partial: boolean } };
 
 export interface AIProviderInfo {
   id: AIProviderId;

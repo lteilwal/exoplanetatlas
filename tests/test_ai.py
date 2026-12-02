@@ -2,6 +2,7 @@
 import asyncio
 import json
 import sys
+from contextlib import asynccontextmanager
 
 import builtins
 
@@ -11,7 +12,7 @@ from pydantic import SecretStr
 
 from src.ai import providers, service
 from src.ai.mcp.client import MCPToolError
-from src.ai.providers import ProviderError, ollama, openai_compatible
+from src.ai.providers import LLMResult, ProviderError, Usage, ollama, openai_compatible
 from src.config import settings
 
 PLANET = {
@@ -46,28 +47,53 @@ def test_definitions_cover_planet_and_nested_objects():
     assert "found:" not in out  # undocumented keys are skipped
 
 
-def _patch(monkeypatch, planet=PLANET, answer="It orbits every 6.1 days.", seen=None):
-    async def fake_call(name, args):
-        assert (name, args) == ("get_planet", {"name": "TRAPPIST-1 e"})
-        if isinstance(planet, Exception):
-            raise planet
-        return planet
+class FakeSession:
+    # Stands in for the MCP session: get_planet returns the planet (or raises); other tools echo their arguments.
+    def __init__(self, planet=PLANET):
+        self.planet, self.calls = planet, []
 
-    async def fake_chat(messages, provider=None):
+    async def call(self, name, args):
+        self.calls.append((name, args))
+        if name == "get_planet":
+            assert args == {"name": "TRAPPIST-1 e"}
+            if isinstance(self.planet, Exception):
+                raise self.planet
+            return self.planet
+        return {"tool": name, "args": args}
+
+    async def list_tools(self):
+        return [
+            {"name": "get_planet", "description": "Get a planet", "input_schema": {
+                "type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}},
+            {"name": "compare_planets", "description": "Compare planets", "input_schema": {
+                "type": "object", "properties": {"planet_names": {"type": "array", "items": {"type": "string"}}},
+                "required": ["planet_names"]}},
+        ]
+
+
+def _patch(monkeypatch, planet=PLANET, answer="It orbits every 6.1 days.", seen=None, session=None):
+    session = session or FakeSession(planet)
+
+    @asynccontextmanager
+    async def fake_open():
+        yield session
+
+    async def fake_generate(messages, provider=None, **kwargs):
         if seen is not None:
             seen.extend(messages)
         if isinstance(answer, Exception):
             raise answer
-        return answer
+        return LLMResult(text=answer, usage=Usage(10, 5, 15), model="m")
 
-    monkeypatch.setattr(service, "call_tool", fake_call)
-    monkeypatch.setattr(service.providers, "chat", fake_chat)
+    monkeypatch.setattr(service, "open_session", fake_open)
+    monkeypatch.setattr(service.providers, "generate", fake_generate)
+    return session
 
 
 def test_answer_uses_record_and_question(monkeypatch):
     seen = []
     _patch(monkeypatch, seen=seen)
-    assert run(service.answer_planet_question(" What is the period? ", "TRAPPIST-1 e")) == "It orbits every 6.1 days."
+    assert run(service.answer_planet(" What is the period? ", "TRAPPIST-1 e")).text == "It orbits every 6.1 days."
     system, user = seen
     assert system["role"] == "system" and "orbital_period_days:" in system["content"]
     assert BACKSLASH_N not in system["content"]  # definitions are real lines
@@ -81,7 +107,7 @@ def test_answer_uses_record_and_question(monkeypatch):
 ])
 def test_data_failures_return_text(monkeypatch, planet, expected):
     _patch(monkeypatch, planet=planet)
-    assert run(service.answer_planet_question("q", "TRAPPIST-1 e")) == expected
+    assert run(service.answer_planet("q", "TRAPPIST-1 e")).text == expected
 
 
 @pytest.mark.parametrize("answer, expected", [
@@ -91,7 +117,7 @@ def test_data_failures_return_text(monkeypatch, planet, expected):
 ])
 def test_model_failures_return_text(monkeypatch, answer, expected):
     _patch(monkeypatch, answer=answer)
-    assert run(service.answer_planet_question("q", "TRAPPIST-1 e")) == expected
+    assert run(service.answer_planet("q", "TRAPPIST-1 e")).text == expected
 
 
 # Provider selection
@@ -343,13 +369,13 @@ def test_chat_routes_by_explicit_provider(llm, monkeypatch):
 def test_service_passes_provider_through(monkeypatch):
     seen = {}
 
-    async def fake_chat(messages, provider=None):
+    async def fake_generate(messages, provider=None, **kwargs):
         seen["provider"] = provider
-        return "ok"
+        return LLMResult(text="ok", model="m")
 
     _patch(monkeypatch)
-    monkeypatch.setattr(service.providers, "chat", fake_chat)
-    assert run(service.answer_planet_question("q", "TRAPPIST-1 e", provider="local")) == "ok"
+    monkeypatch.setattr(service.providers, "generate", fake_generate)
+    assert run(service.answer_planet("q", "TRAPPIST-1 e", provider="local")).text == "ok"
     assert seen["provider"] == "local"
 
 

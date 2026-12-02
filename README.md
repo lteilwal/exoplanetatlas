@@ -40,6 +40,8 @@ cd frontend && npm install
 
 `LLM_PROVIDER` is only the **default**. In the planet page's Q&A panel a LOCAL / CLOUD switch lets you choose per question (a provider that is not configured is disabled; the choice is remembered in the browser, and each answer shows which model produced it). Restart the server after editing `.env`.
 
+Answers stream into the page as they are generated (STOP cancels; an interrupted answer is flagged, never shown as complete). Unrelated questions get a fixed reply (`AI_RELEVANCE_CHECK`). Each model call is logged with tokens, latency and (if you set `LLM_PRICING`) estimated cost in `logs/llm_usage.jsonl`. Endpoints: `POST /api/v1/ai/chat` (JSON) and `POST /api/v1/ai/chat/stream` (Server-Sent Events).
+
 ## Layout
 
 ```
