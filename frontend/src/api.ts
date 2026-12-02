@@ -4,6 +4,8 @@
  */
 import {
   AIChatResponse,
+  AIProviderId,
+  AIProvidersResponse,
   CatalogFilterParams,
   PaginatedResponse,
   PlanetDetail,
@@ -82,15 +84,21 @@ export const api = {
 
   async chatAi(
     message: string,
-    planetName: string
+    planetName: string,
+    provider?: AIProviderId
   ): Promise<AIChatResponse> {
     return request<AIChatResponse>("/ai/chat", {
       method: "POST",
       body: JSON.stringify({
         message,
         planet_name: planetName,
+        ...(provider ? { provider } : {}),
       }),
     });
+  },
+
+  async getAiProviders(): Promise<AIProvidersResponse> {
+    return request<AIProvidersResponse>("/ai/providers");
   },
 
   async getSystems(

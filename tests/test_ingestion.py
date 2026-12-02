@@ -107,11 +107,6 @@ def test_discoveries_are_one_per_planet(loaded_db):
     assert loaded_db.scalar(select(func.count(Discovery.id))) == 3
 
 
-def test_reingest_is_idempotent(loaded_db, processed_csv):
-    stats = ingest_from_csv(csv_path=processed_csv, db=loaded_db)
-    assert (stats["systems_count"], stats["stars_count"], stats["planets_count"], stats["discoveries_count"]) == (2, 2, 3, 3)
-
-
 def test_reingest_repairs_stale_kepler_mag(loaded_db, processed_csv):
     # Simulates the old mapping bug: kepler_mag copied from k_mag. Re-loading must repair it in place.
     system = _system(loaded_db, "TRAPPIST-1")

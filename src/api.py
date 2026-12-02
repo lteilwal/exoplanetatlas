@@ -5,6 +5,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from src.ai import providers
 from src.ai.service import answer_planet_question
 from src.config import settings
 from src.database import catalog
@@ -12,6 +13,7 @@ from src.database.connection import get_db
 from src.schemas import (
     AIChatRequest,
     AIChatResponse,
+    AIProvidersResponse,
     PaginatedResponse,
     PlanetDetail,
     PlanetSummary,
@@ -174,8 +176,22 @@ async def chat_exoplanet_ai(request: AIChatRequest) -> AIChatResponse:
     Answer an independent factual question about a specific exoplanet.
     Restricted to the selected planet and its associated star, system, and discovery records.
     """
-    answer = await answer_planet_question(message=request.message, planet_name=request.planet_name)
-    return AIChatResponse(message=request.message, response=answer)
+    answer = await answer_planet_question(
+        message=request.message, planet_name=request.planet_name, provider=request.provider
+    )
+    used = providers.describe(request.provider)
+    return AIChatResponse(
+        message=request.message,
+        response=answer,
+        provider=request.provider or providers.list_providers()["default"],
+        model=used["model"] or None,
+    )
+
+
+@ai.get("/providers", response_model=AIProvidersResponse, summary="List selectable AI providers")
+def list_ai_providers() -> dict:
+    """Local and cloud providers with their models and availability, plus the server default. No secrets."""
+    return providers.list_providers()
 
 
 for _router in (planets, systems, stars, stats, ai):

@@ -148,13 +148,44 @@ def test_stats(client):
     assert body["planet_class_distribution"] == {"Terrestrial": 2, "Sub-Neptune": 1}
 
 
+def _llm_settings(monkeypatch, provider="cloud"):
+    from pydantic import SecretStr
+
+    from src.config import settings
+
+    for key, value in dict(LLM_PROVIDER=provider, LLM_API_KEY=SecretStr("secret-key"), LLM_MODEL="cloud-model",
+                           OLLAMA_MODEL="qwen3:8b").items():
+        monkeypatch.setattr(settings, key, value)
+
+
 def test_ai_chat_contract(client, monkeypatch):
-    async def fake_answer(message, planet_name):
+    seen = {}
+
+    async def fake_answer(message, planet_name, provider=None):
+        seen["provider"] = provider
         return f"{planet_name}: {message}"
 
+    _llm_settings(monkeypatch)
     ai_routes = importlib.import_module("src.api")
     monkeypatch.setattr(ai_routes, "answer_planet_question", fake_answer)
+    # Old payload (no provider) still works; the response only adds provider and model.
     r = client.post(f"{API}/ai/chat", json={"message": "What is the mass?", "planet_name": "TRAPPIST-1 e"})
     assert r.status_code == 200
-    assert r.json() == {"message": "What is the mass?", "response": "TRAPPIST-1 e: What is the mass?"}
+    assert r.json() == {"message": "What is the mass?", "response": "TRAPPIST-1 e: What is the mass?",
+                        "provider": "cloud", "model": "cloud-model"}
+    assert seen["provider"] is None
+    r = client.post(f"{API}/ai/chat", json={"message": "What is the mass?", "planet_name": "TRAPPIST-1 e", "provider": "local"})
+    assert (r.json()["provider"], r.json()["model"], seen["provider"]) == ("local", "qwen3:8b", "local")
+    assert client.post(f"{API}/ai/chat", json={"message": "hello", "planet_name": "a", "provider": "bogus"}).status_code == 422
     assert client.post(f"{API}/ai/chat", json={"message": "x", "planet_name": "a"}).status_code == 422
+
+
+def test_ai_providers_endpoint(client, monkeypatch):
+    _llm_settings(monkeypatch)
+    r = client.get(f"{API}/ai/providers")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["default"] == "cloud"
+    assert [p["id"] for p in body["providers"]] == ["cloud", "local"]
+    assert body["providers"][0] == {"id": "cloud", "label": "Cloud", "model": "cloud-model", "available": True}
+    assert "secret-key" not in r.text

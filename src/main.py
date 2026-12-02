@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from src.api import api_router
 from src.config import configure_logging, settings
+from src.ai import providers
 from src.database.connection import init_db
 
 configure_logging()
@@ -19,6 +20,14 @@ async def lifespan(app: FastAPI):
     """Application lifespan context for initialization and teardown."""
     logger.info("Initializing Exoplanet Atlas API...")
     init_db()
+    ai = providers.describe()
+    if ai["configured"]:
+        logger.info("AI provider: %s (model=%s)", ai["provider"], ai["model"])
+    else:
+        logger.warning(
+            "AI provider '%s' is not configured; Q&A will return an error message "
+            "(check LLM_PROVIDER, LLM_API_KEY, LLM_MODEL).", ai["provider"]
+        )
     yield
     logger.info("Exoplanet Atlas API shutting down.")
 

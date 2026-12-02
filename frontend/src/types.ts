@@ -172,7 +172,23 @@ export interface CatalogFilterParams {
   order?: "asc" | "desc";
 }
 
+export type AIProviderId = "local" | "cloud";
+
 export interface AIChatResponse {
   message: string;
   response: string;
+  provider?: string | null;
+  model?: string | null;
+}
+
+export interface AIProviderInfo {
+  id: AIProviderId;
+  label: string;
+  model: string;
+  available: boolean;
+}
+
+export interface AIProvidersResponse {
+  default: AIProviderId | null;
+  providers: AIProviderInfo[];
 }

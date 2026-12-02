@@ -8,6 +8,7 @@ import logging
 import sys
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -32,7 +33,8 @@ class Settings(BaseSettings):
     # AI Q&A. LLM_PROVIDER: "cloud" (OpenAI-compatible API such as Groq) or "ollama" (local).
     LLM_PROVIDER: str = "cloud"
     LLM_BASE_URL: str = "https://api.groq.com/openai/v1"
-    LLM_API_KEY: str = ""
+    LLM_API_KEY: SecretStr = SecretStr("")  # never printed or logged
+    LLM_TIMEOUT_SECONDS: float = 60.0  # cloud request timeout
     LLM_MODEL: str = ""  # cloud model id, e.g. openai/gpt-oss-20b
     OLLAMA_MODEL: str = "qwen3:8b"
     OLLAMA_HOST: str = ""  # empty = Ollama default (http://localhost:11434)

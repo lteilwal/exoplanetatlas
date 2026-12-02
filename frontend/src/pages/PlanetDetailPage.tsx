@@ -4,7 +4,7 @@ import { ErrorState } from "../components/StatusMessage";
 import { MetricCard } from "../components/MetricCard";
 import { OrbitDiagram } from "../components/OrbitDiagram";
 import { ScaleDiagram } from "../components/ScaleDiagram";
-import { PlanetDetail } from "../types";
+import { AIProviderId, AIProviderInfo, PlanetDetail } from "../types";
 import { fmt } from "../format";
 
 interface PlanetDetailPageProps {
@@ -28,8 +28,45 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
   // AI Q&A state: independent single query & answer
   const [qaInput, setQaInput] = useState("");
   const [qaLoading, setQaLoading] = useState(false);
-  const [currentQA, setCurrentQA] = useState<{ question: string; answer: string } | null>(null);
+  const [currentQA, setCurrentQA] = useState<{
+    question: string;
+    answer: string;
+    provider?: string | null;
+    model?: string | null;
+  } | null>(null);
   const [qaError, setQaError] = useState<string | null>(null);
+
+  // LLM choice (local Ollama / cloud). Offered by the server; the choice is remembered in the browser.
+  const [aiProviders, setAiProviders] = useState<AIProviderInfo[]>([]);
+  const [aiProvider, setAiProvider] = useState<AIProviderId | undefined>(undefined);
+
+  useEffect(() => {
+    api
+      .getAiProviders()
+      .then((info) => {
+        setAiProviders(info.providers);
+        let saved: string | null = null;
+        try {
+          saved = localStorage.getItem("aiProvider");
+        } catch {
+          // storage unavailable: use the server default
+        }
+        const usable = (id?: string | null) => info.providers.some((p) => p.id === id && p.available);
+        setAiProvider(
+          usable(saved) ? (saved as AIProviderId) : usable(info.default) ? info.default! : info.providers.find((p) => p.available)?.id
+        );
+      })
+      .catch(() => {}); // without the list the server default is used
+  }, []);
+
+  const chooseProvider = (id: AIProviderId) => {
+    setAiProvider(id);
+    try {
+      localStorage.setItem("aiProvider", id);
+    } catch {
+      // not persisted
+    }
+  };
 
   useEffect(() => {
     let cancelled = false; // ignore responses that arrive after navigating away
@@ -69,8 +106,8 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
     setQaError(null);
 
     try {
-      const res = await api.chatAi(query, planetName);
-      setCurrentQA({ question: query, answer: res.response });
+      const res = await api.chatAi(query, planetName, aiProvider);
+      setCurrentQA({ question: query, answer: res.response, provider: res.provider, model: res.model });
       if (!overrideQuestion) {
         setQaInput("");
       }
@@ -376,6 +413,29 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
               </span>
             </div>
 
+            {/* LLM switch: local Ollama or cloud */}
+            {aiProviders.length > 0 && (
+              <div style={{ display: "flex", alignItems: "center", gap: "0.35rem", marginBottom: "0.75rem" }}>
+                <span style={{ fontSize: "0.65rem", color: "var(--text-dim)" }}>MODEL:</span>
+                {aiProviders.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => chooseProvider(p.id)}
+                    className={`preset-btn ${aiProvider === p.id ? "active" : ""}`}
+                    style={{ fontSize: "0.65rem", padding: "0.2rem 0.5rem" }}
+                    disabled={qaLoading || !p.available}
+                    title={p.available ? p.model : `${p.label} AI is not configured on the server`}
+                  >
+                    {p.label.toUpperCase()}
+                  </button>
+                ))}
+                <span style={{ fontSize: "0.65rem", color: "var(--text-dim)" }}>
+                  {aiProviders.find((p) => p.id === aiProvider)?.model}
+                </span>
+              </div>
+            )}
+
             {/* Quick Sample Questions */}
             <div style={{ display: "flex", flexWrap: "wrap", gap: "0.35rem", marginBottom: "0.75rem" }}>
               <span style={{ fontSize: "0.65rem", color: "var(--text-dim)", alignSelf: "center" }}>SAMPLE:</span>
@@ -448,6 +508,12 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
                 >
                   {currentQA.answer}
                 </div>
+                {currentQA.provider && (
+                  <div style={{ color: "var(--text-dim)", fontSize: "0.65rem", marginTop: "0.5rem" }}>
+                    via {currentQA.provider.toUpperCase()}
+                    {currentQA.model ? ` · ${currentQA.model}` : ""}
+                  </div>
+                )}
               </div>
             )}
           </div>

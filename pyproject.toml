@@ -19,13 +19,13 @@ dependencies = [
     "requests>=2.31.0",
     "httpx>=0.27.0",
     "mcp>=2.1.0,<3",
-    "ollama>=0.6",
 ]
 
 [tool.setuptools.packages.find]
 include = ["src*"]
 
 [project.optional-dependencies]
+ollama = ["ollama>=0.6"]  # local LLM provider (LLM_PROVIDER=ollama)
 dev = [
     "pytest>=8.0.0",
     "httpx2",  # required by the Starlette/FastAPI TestClient

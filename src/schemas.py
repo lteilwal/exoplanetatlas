@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Generic, List, Optional, TypeVar
+from typing import Generic, List, Literal, Optional, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -224,11 +224,26 @@ class PlanetDetail(PlanetBase):
 class AIChatRequest(BaseModel): # Question about current exoplanet
     message: str = Field(..., min_length=2, max_length=1000)
     planet_name: str = Field(..., description="Currently selected planet")
+    provider: Optional[Literal["local", "cloud"]] = Field(None, description="LLM to use; omitted = server default")
 
 
 class AIChatResponse(BaseModel): # Conversational answer generated via MCP database tools
     message: str = Field(..., description="Original user message")
     response: str = Field(..., description="Grounded response")
+    provider: Optional[str] = Field(None, description="Provider that answered (local or cloud)")
+    model: Optional[str] = Field(None, description="Model name used by that provider")
+
+
+class AIProviderInfo(BaseModel):
+    id: Literal["local", "cloud"]
+    label: str
+    model: str
+    available: bool = Field(..., description="Configured and usable (no network check)")
+
+
+class AIProvidersResponse(BaseModel):
+    default: Optional[str] = Field(None, description="Provider used when a request names none")
+    providers: List[AIProviderInfo]
 
 
 # Resolve forward references (StarDetail and SystemDetail nest PlanetSummary / StarSummary)

@@ -34,9 +34,11 @@ cd frontend && npm install
 
 `LLM_PROVIDER` in `.env` selects the model backend:
 
-- `cloud` (default): any OpenAI-compatible chat API, Groq by default. Set `LLM_API_KEY` and `LLM_MODEL`.
-- `ollama`: local model, default `qwen3:8b` (`ollama pull qwen3:8b`, then keep Ollama running).
+- `cloud` (default): any OpenAI-compatible chat API, Groq by default. Set `LLM_API_KEY` and `LLM_MODEL` (optional: `LLM_BASE_URL`, `LLM_TIMEOUT_SECONDS`). Needs no Ollama.
+- `ollama`: local model, default `qwen3:8b`. Install the extra (`pip install -e ".[ollama]"`), run `ollama pull qwen3:8b` and keep Ollama running.
   Optional: `OLLAMA_MODEL`, `OLLAMA_HOST`, `OLLAMA_NUM_CTX`.
+
+`LLM_PROVIDER` is only the **default**. In the planet page's Q&A panel a LOCAL / CLOUD switch lets you choose per question (a provider that is not configured is disabled; the choice is remembered in the browser, and each answer shows which model produced it). Restart the server after editing `.env`.
 
 ## Layout
 

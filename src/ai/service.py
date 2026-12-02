@@ -34,7 +34,7 @@ def _definitions(planet: Dict[str, Any]) -> str:
     return "\n".join(b for b in blocks if b)
 
 
-async def answer_planet_question(message: str, planet_name: str) -> str:
+async def answer_planet_question(message: str, planet_name: str, provider: str | None = None) -> str:
     # 1. Fetch the planet record through the MCP server
     try:
         planet = await call_tool("get_planet", {"name": planet_name})
@@ -60,10 +60,11 @@ async def answer_planet_question(message: str, planet_name: str) -> str:
         f"Question: {message.strip()}"
     )
 
-    # 3. Ask the configured provider (Ollama or cloud)
+    # 3. Ask the chosen provider (explicit "local"/"cloud", else the configured default)
     try:
         answer = await providers.chat(
-            [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_content}]
+            [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_content}],
+            provider=provider,
         )
     except providers.ProviderError as exc:
         return str(exc)
