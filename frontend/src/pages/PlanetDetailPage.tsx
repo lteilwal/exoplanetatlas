@@ -15,6 +15,21 @@ function usageText(u: AIUsage): string {
   return parts.join(" · ");
 }
 
+// Number of recent answers kept in the Q&A panel
+const MAX_ANSWERS = 5;
+
+interface QAEntry {
+  id: number;
+  question: string;
+  answer: string;
+  status: "streaming" | "done" | "stopped" | "interrupted" | "error";
+  provider?: string | null;
+  model?: string | null;
+  usage?: AIUsage | null;
+  latencyMs?: number | null;
+  message?: string;
+}
+
 interface PlanetDetailPageProps {
   planetName: string;
   onBack: () => void;
@@ -35,18 +50,13 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
 
   // AI Q&A state: independent single query & answer
   const [qaInput, setQaInput] = useState("");
-  // One answer at a time, filled in as it streams. `stopped`/`interrupted`/`error` answers are never shown as complete.
-  const [currentQA, setCurrentQA] = useState<{
-    question: string;
-    answer: string;
-    status: "streaming" | "done" | "stopped" | "interrupted" | "error";
-    provider?: string | null;
-    model?: string | null;
-    usage?: AIUsage | null;
-    latencyMs?: number | null;
-    message?: string;
-  } | null>(null);
-  const qaLoading = currentQA?.status === "streaming";
+  // The most recent answers (newest first). The newest fills in as it streams; `stopped`, `interrupted` and
+  // `error` answers are never shown as complete. Kept in memory only and cleared when the planet changes.
+  const [history, setHistory] = useState<QAEntry[]>([]);
+  const nextId = useRef(0);
+  const qaLoading = history[0]?.status === "streaming";
+  const updateEntry = (id: number, change: (entry: QAEntry) => Partial<QAEntry>) =>
+    setHistory((list) => list.map((entry) => (entry.id === id ? { ...entry, ...change(entry) } : entry)));
   const abortRef = useRef<AbortController | null>(null);
 
   // Abort a running stream when leaving the page or switching planet
@@ -89,7 +99,7 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
     const fetchDetail = async () => {
       setLoading(true);
       setError(null);
-      setCurrentQA(null);
+      setHistory([]);
       setQaInput("");
 
       try {
@@ -121,38 +131,41 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
     const controller = new AbortController();
     abortRef.current = controller;
     const current = () => abortRef.current === controller; // ignore events of an older question
-    setCurrentQA({ question: query, answer: "", status: "streaming" });
+    const id = ++nextId.current;
+    setHistory((list) => [
+      { id, question: query, answer: "", status: "streaming" as const },
+      ...list.map((entry) => (entry.status === "streaming" ? { ...entry, status: "stopped" as const } : entry)),
+    ].slice(0, MAX_ANSWERS));
     if (!overrideQuestion) setQaInput("");
 
     try {
       await api.streamChat(query, planetName, aiProvider, (ev) => {
         if (!current()) return;
         if (ev.event === "start") {
-          setCurrentQA((qa) => qa && { ...qa, provider: ev.data.provider, model: ev.data.model });
+          updateEntry(id, () => ({ provider: ev.data.provider, model: ev.data.model }));
         } else if (ev.event === "delta") {
-          setCurrentQA((qa) => qa && { ...qa, answer: qa.answer + ev.data.text });
+          updateEntry(id, (qa) => ({ answer: qa.answer + ev.data.text }));
         } else if (ev.event === "done") {
-          setCurrentQA((qa) => qa && {
-            ...qa,
+          updateEntry(id, () => ({
             answer: ev.data.response,
             status: "done",
             provider: ev.data.provider,
             model: ev.data.model,
             usage: ev.data.usage,
             latencyMs: ev.data.latency_ms,
-          });
+          }));
         } else {
-          setCurrentQA((qa) => qa && { ...qa, status: "error", message: ev.data.message });
+          updateEntry(id, () => ({ status: "error", message: ev.data.message }));
         }
       }, controller.signal);
     } catch (err: any) {
       if (!current()) return;
       if (err?.name === "AbortError") {
-        setCurrentQA((qa) => qa && { ...qa, status: "stopped" });
+        updateEntry(id, () => ({ status: "stopped" }));
       } else if (err instanceof StreamInterruptedError) {
-        setCurrentQA((qa) => qa && { ...qa, status: "interrupted", message: err.message });
+        updateEntry(id, () => ({ status: "interrupted", message: err.message }));
       } else {
-        setCurrentQA((qa) => qa && { ...qa, status: "error", message: err?.message || "Failed to query exoplanet AI service" });
+        updateEntry(id, () => ({ status: "error", message: err?.message || "Failed to query exoplanet AI service" }));
       }
     } finally {
       if (current()) abortRef.current = null;
@@ -521,9 +534,10 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
               )}
             </form>
 
-            {/* Streamed Q&A result */}
-            {currentQA && (
+            {/* Streamed Q&A results: the last few answers, newest first */}
+            {history.map((qa) => (
               <div
+                key={qa.id}
                 style={{
                   backgroundColor: "var(--bg-card)",
                   border: "1px solid var(--border)",
@@ -540,38 +554,38 @@ export const PlanetDetailPage: React.FC<PlanetDetailPageProps> = ({
                     letterSpacing: "0.05em",
                   }}
                 >
-                  QUESTION: {currentQA.question}
+                  QUESTION: {qa.question}
                 </div>
-                {(currentQA.answer || currentQA.status === "streaming") && (
+                {(qa.answer || qa.status === "streaming") && (
                   <div style={{ color: "var(--text-main)", fontSize: "0.8rem", lineHeight: 1.6, whiteSpace: "pre-wrap" }}>
-                    {currentQA.answer}
-                    {currentQA.status === "streaming" && <span>▍</span>}
+                    {qa.answer}
+                    {qa.status === "streaming" && <span>▍</span>}
                   </div>
                 )}
-                {currentQA.status === "stopped" && (
+                {qa.status === "stopped" && (
                   <div style={{ color: "var(--text-dim)", fontSize: "0.7rem", marginTop: "0.4rem" }}>
                     STOPPED — the answer above is incomplete.
                   </div>
                 )}
-                {(currentQA.status === "interrupted" || currentQA.status === "error") && (
+                {(qa.status === "interrupted" || qa.status === "error") && (
                   <div style={{ color: "#ff6b6b", fontSize: "0.75rem", marginTop: "0.4rem" }}>
-                    {currentQA.status === "interrupted" ? "INTERRUPTED — " : ""}
-                    {currentQA.message}
-                    {currentQA.answer ? " The text above is incomplete." : ""}
+                    {qa.status === "interrupted" ? "INTERRUPTED — " : ""}
+                    {qa.message}
+                    {qa.answer ? " The text above is incomplete." : ""}
                   </div>
                 )}
-                {currentQA.provider && (
+                {qa.provider && (
                   <div style={{ color: "var(--text-dim)", fontSize: "0.65rem", marginTop: "0.5rem" }}>
-                    via {currentQA.provider.toUpperCase()}
-                    {currentQA.model ? ` · ${currentQA.model}` : ""}
-                    {currentQA.status === "done" && currentQA.usage ? ` · ${usageText(currentQA.usage)}` : ""}
-                    {currentQA.status === "done" && currentQA.latencyMs != null
-                      ? ` · ${(currentQA.latencyMs / 1000).toFixed(1)} s`
+                    via {qa.provider.toUpperCase()}
+                    {qa.model ? ` · ${qa.model}` : ""}
+                    {qa.status === "done" && qa.usage ? ` · ${usageText(qa.usage)}` : ""}
+                    {qa.status === "done" && qa.latencyMs != null
+                      ? ` · ${(qa.latencyMs / 1000).toFixed(1)} s`
                       : ""}
                   </div>
                 )}
               </div>
-            )}
+            ))}
           </div>
         </div>
       </div>
